@@ -57,6 +57,15 @@ Yang terjadi saat pembaruan:
 - *File* di editor yang tidak ada di repo **dihapus**. Namanya ditampilkan dulu di dialog konfirmasi.
 - Data di *spreadsheet* tidak tersentuh.
 
+**Bila muncul galat "Apps Script API has not been used in project …"**, buka tautan di pesan galat itu, klik **Enable**, tunggu beberapa menit, lalu coba lagi. Bila halaman itu tidak bisa dibuka (proyek bawaan Apps Script tersembunyi), pindahkan skrip ke proyek Google Cloud sendiri:
+
+1. Di https://console.cloud.google.com buat proyek baru. Satu proyek cukup untuk semua *spreadsheet*.
+2. **APIs & Services → Library**, cari **Apps Script API**, klik **Enable**.
+3. **Google Auth Platform / OAuth consent screen**: isi nama aplikasi dan email. Pilih **Internal** bila memakai akun institusi.
+4. Salin **Project number** dari halaman Dashboard proyek.
+5. Di editor Apps Script: **Setelan proyek → Proyek Google Cloud Platform (GCP) → Ubah proyek**, tempel nomor tadi.
+6. Jalankan lagi menu pembaruan dan setujui izinnya.
+
 Pembaruan berlaku per *spreadsheet*. Salinan dari *Salin struktur ke kelas baru* diperbarui sendiri-sendiri lewat menu yang sama.
 
 ## Alur penggunaan

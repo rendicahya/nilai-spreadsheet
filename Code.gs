@@ -2060,6 +2060,13 @@ function scriptApiUrl_() {
 
 function pesanErrorScriptApi_(e) {
   const body = String(e.body || e.message || "");
+  const proyek = body.match(/has not been used in project (\d+)/);
+  if (proyek) {
+    return `Apps Script API belum aktif di proyek Google Cloud skrip ini (${proyek[1]}).\n\n`
+      + `Buka https://console.developers.google.com/apis/api/script.googleapis.com/overview?project=${proyek[1]}, `
+      + "klik Enable, tunggu beberapa menit, lalu coba lagi. Lihat README bagian \"Memperbarui ke versi terbaru\" "
+      + "bila halaman itu tidak bisa dibuka.";
+  }
   if (body.includes("has not enabled the Apps Script API") || body.includes("usersettings")) {
     return "Apps Script API belum diaktifkan untuk akun Anda.\n\n"
       + "Buka https://script.google.com/home/usersettings, aktifkan \"Google Apps Script API\", "
