@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      color: #202124;
+      padding: 16px;
+      line-height: 1.5;
+    }
+
+    .status-box {
+      background: #f8f9fa;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      font-size: 12px;
+    }
+
+    .status-title {
+      font-weight: bold;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #888;
+      margin-bottom: 8px;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 3px 0;
+      border-bottom: 1px solid #ebebeb;
+    }
+
+    .status-row:last-child {
+      border-bottom: none;
+    }
+
+    .status-label { color: #555; }
+
+    .status-value { font-weight: bold; }
+
+    .badge {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    .badge-ok { background: #d9ead3; color: #1e6b2f; }
+    .badge-warn { background: #fce8e6; color: #a50000; }
+    .badge-na { background: #f1f3f4; color: #888; }
+
+    .step { margin-bottom: 20px; }
+
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .step-number {
+      background-color: #1a73e8;
+      color: white;
+      font-weight: bold;
+      font-size: 12px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .step-title { font-weight: bold; font-size: 13px; }
+
+    .step-menu {
+      display: inline-block;
+      background: #f1f3f4;
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+      padding: 1px 7px;
+      font-size: 12px;
+      font-family: monospace;
+      margin-bottom: 4px;
+    }
+
+    .step-desc {
+      color: #444;
+      font-size: 12px;
+      margin-top: 4px;
+      padding-left: 32px;
+    }
+
+    .step-desc ul { margin-top: 4px; padding-left: 16px; }
+    .step-desc li { margin-bottom: 2px; }
+    .sub-option { margin-top: 10px; }
+
+    .divider {
+      border: none;
+      border-top: 1px solid #e0e0e0;
+      margin: 16px 0;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #888;
+      margin-bottom: 12px;
+    }
+
+    .note {
+      background: #fef9e7;
+      border-left: 3px solid #f9ab00;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #555;
+      border-radius: 0 4px 4px 0;
+      margin-top: 6px;
+      margin-bottom: 4px;
+    }
+
+    .danger {
+      background: #fce8e6;
+      border-left: 3px solid #d93025;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #555;
+      border-radius: 0 4px 4px 0;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="status-box">
+    <div class="status-title">Status</div>
+    <div class="status-row">
+      <span class="status-label">Mahasiswa</span>
+      <span class="status-value" id="st-mahasiswa">—</span>
+    </div>
+    <div class="status-row">
+      <span class="status-label">Komponen nilai</span>
+      <span class="status-value" id="st-komponen">—</span>
+    </div>
+    <div class="status-row">
+      <span class="status-label">Total bobot</span>
+      <span id="st-bobot"><span class="badge badge-na">—</span></span>
+    </div>
+  </div>
+
+  <div class="section-label">Alur Utama</div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number">1</div>
+      <div class="step-title">Buat daftar mahasiswa</div>
+    </div>
+    <span class="step-menu">Nilai → Daftar mahasiswa</span>
+    <div class="step-desc">
+      Masukkan jumlah mahasiswa. <em>Sheet</em> <em>Mahasiswa</em> akan dibuat dengan kolom No., NIM, dan Nama.
+      Isi NIM dan Nama tiap mahasiswa secara manual.
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number">2</div>
+      <div class="step-title">Tambahkan komponen nilai</div>
+    </div>
+    <div class="step-desc" style="padding-left:0; margin-bottom:8px;">Pilih salah satu, ulangi untuk setiap komponen:</div>
+
+    <span class="step-menu">Nilai → Komponen nilai → Buat sheet nilai</span>
+    <div class="step-desc">
+      Untuk komponen nilai biasa (Tugas, Kuis, dll). Isi nilai tiap mahasiswa secara manual di kolom Nilai.
+      Warna sel berubah otomatis sesuai nilai (hijau = tinggi, merah = rendah). Nilai yang bukan angka
+      atau di luar 0–100 (misalnya hasil <em>paste</em>) ditandai <span style="background:#CC0000;color:#fff;padding:0 3px;">merah tua</span>.
+    </div>
+
+    <div class="sub-option">
+      <span class="step-menu">Nilai → Komponen nilai → Impor nilai dari Excel</span>
+      <div class="step-desc">
+        Saat pertama dijalankan, <em>sheet</em> <em>Impor</em> dibuat. Tempel data dari Excel ke sana mulai A1
+        (sebaiknya Ctrl+Shift+V), lalu jalankan menu ini lagi. Di dialog:
+        <ul>
+          <li>Pilih kolom NIM (pencocok) dan kolom nilai yang diimpor</li>
+          <li>Rentang nilai 0–10 otomatis dikali 10; titik dan koma sama-sama dibaca sebagai desimal</li>
+          <li>Pilih <em>sheet</em> nilai tujuan, atau buat <em>sheet</em> nilai baru</li>
+          <li><em>Preview</em> menampilkan NIM yang tidak terdaftar, nilai tidak valid, dan nilai yang akan ditimpa</li>
+        </ul>
+        <em>Sheet</em> <em>Impor</em> bisa dihapus otomatis setelah selesai.
+      </div>
+    </div>
+
+    <div class="sub-option">
+      <span class="step-menu">Nilai → Komponen nilai → Buat ujian pilihan ganda</span>
+      <div class="step-desc">
+        Untuk ujian dengan beberapa kode soal. Masukkan nama ujian, jumlah soal, dan daftar kode soal (pisah koma, contoh: A,B,C).
+        Dua <em>sheet</em> akan dibuat:
+        <ul>
+          <li><em>&lt;nama&gt;: Kunci</em> — isi kunci jawaban satu baris per kode soal</li>
+          <li><em>&lt;nama&gt;: Jawaban</em> — isi kode soal dan jawaban tiap mahasiswa; kolom Nilai dihitung otomatis</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number">3</div>
+      <div class="step-title">Buat rekap</div>
+    </div>
+    <span class="step-menu">Nilai → Rekap → Buat rekap</span>
+    <div class="step-desc">
+      Dialog akan muncul untuk memilih <em>sheet</em> komponen nilai yang ikut direkap dan mengatur urutan kolomnya
+      dengan tombol ↑/↓. Pilihan dan urutan ini diingat: dipakai lagi saat <em>Perbarui rekap</em>, dan
+      menjadi pilihan awal saat dialog dibuka lagi. Komponen baru selalu tercentang dan ditaruh di akhir.
+      <em>Sheet</em> <em>Bobot</em>, <em>Nilai</em>, <em>Rekap</em>, dan <em>Distribusi</em> akan dibuat.
+      Isi bobot tiap komponen di <em>sheet</em> <em>Bobot</em> (rentang 0–100, total harus = 100).
+      Jika ada nilai yang belum diisi, akan muncul peringatan sebelum rekap dibuat.
+    </div>
+    <div class="note">
+      Cell <strong>Total</strong> di <em>sheet</em> Bobot berubah <span style="color:#1E8C45;font-weight:bold;">hijau</span> jika sudah = 100, dan <span style="color:#d93025;font-weight:bold;">merah</span> jika belum.
+    </div>
+    <div class="step-desc">
+      Di <em>sheet</em> Rekap:
+      <ul>
+        <li>Kolom <strong>Nilai Huruf</strong> diberi warna pastel sesuai grade (hijau = A, merah = E)</li>
+        <li>Baris <strong>Average</strong> diberi warna pastel sesuai rata-rata tiap komponen</li>
+        <li>Baris statistik ditampilkan di bawah data: Min, Average, Max, Std. Dev</li>
+        <li>Baris <strong>Adjust</strong> dapat diisi untuk menggeser nilai tiap komponen</li>
+      </ul>
+      Di <em>sheet</em> Distribusi:
+      <ul>
+        <li>Tabel utama: distribusi grade Nilai Akhir beserta diagram batang</li>
+        <li>Tabel per komponen: distribusi grade untuk setiap komponen nilai</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number">3b</div>
+      <div class="step-title">Perbarui rekap</div>
+    </div>
+    <span class="step-menu">Nilai → Rekap → Perbarui rekap</span>
+    <div class="step-desc">
+      Jika ada komponen nilai baru ditambahkan setelah rekap dibuat, gunakan menu ini untuk memperbarui
+      <em>sheet</em> Rekap dan Distribusi tanpa menghapus bobot yang sudah diisi.
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number">4</div>
+      <div class="step-title">Export PDF</div>
+    </div>
+    <span class="step-menu">Nilai → Rekap → Export PDF</span>
+    <div class="step-desc">
+      Mengekspor <em>sheet</em> Rekap dan Distribusi sebagai PDF landscape ke <em>folder</em> Google Drive
+      yang sama dengan <em>spreadsheet</em> ini. Nama file mengikuti nama <em>spreadsheet</em>.
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <div class="section-label">Mengelola Sheet Ujian</div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number" style="background:#5f6368;">→</div>
+      <div class="step-title">Hapus sheet ujian</div>
+    </div>
+    <span class="step-menu">Nilai → Komponen nilai → Hapus komponen nilai</span>
+    <div class="step-desc">
+      Pilih <em>sheet</em> ujian dari dropdown lalu klik Hapus. Untuk ujian pilihan ganda,
+      <em>sheet</em> Kunci ikut dihapus otomatis bersama <em>sheet</em> Jawaban.
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number" style="background:#5f6368;">→</div>
+      <div class="step-title">Rename sheet ujian</div>
+    </div>
+    <span class="step-menu">Nilai → Komponen nilai → Ganti nama komponen nilai</span>
+    <div class="step-desc">
+      Pilih <em>sheet</em> ujian dari dropdown, masukkan nama baru, lalu klik Simpan.
+      Untuk ujian pilihan ganda, <em>sheet</em> Kunci ikut direname otomatis.
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <div class="section-label">Alat Bantu</div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number" style="background:#5f6368;">✓</div>
+      <div class="step-title">Periksa data</div>
+    </div>
+    <span class="step-menu">Nilai → Periksa data</span>
+    <div class="step-desc">
+      Memeriksa NIM kosong/ganda, nama kosong, nilai bukan angka, nilai di luar 0–100, nilai yang belum diisi,
+      jawaban tanpa kode soal, dan kunci jawaban yang kosong. Hasilnya ditampilkan per <em>sheet</em> dan baris.
+      Penanda merah untuk nilai tidak valid juga dipasang ulang di semua <em>sheet</em> nilai.
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number" style="background:#5f6368;">⧉</div>
+      <div class="step-title">Salin struktur ke kelas baru</div>
+    </div>
+    <span class="step-menu">Nilai → Salin struktur ke kelas baru</span>
+    <div class="step-desc">
+      Membuat <em>spreadsheet</em> baru di <em>folder</em> yang sama, berisi komponen nilai, bobot, dan batas nilai huruf
+      yang sama, dengan semua isian nilai dikosongkan. Daftar mahasiswa bisa dikosongkan (dengan jumlah baris baru)
+      atau dipertahankan; kunci jawaban pilihan ganda bisa dipertahankan. Rekap tidak disalin; jalankan
+      <em>Perbarui rekap</em> di <em>spreadsheet</em> baru setelah nilai terisi.
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <div class="section-label">Informasi Sheet</div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number" style="background:#5f6368;">i</div>
+      <div class="step-title">Sheet yang diproteksi</div>
+    </div>
+    <div class="step-desc">
+      <em>Sheet</em> <em>Nilai</em> dan <em>Distribusi</em> diproteksi dengan peringatan untuk mencegah
+      pengeditan formula secara tidak sengaja. Pengeditan masih bisa dilakukan jika diperlukan.
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <div class="section-label">Menghapus Data</div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number" style="background:#f9ab00;">!</div>
+      <div class="step-title">Hapus rekap</div>
+    </div>
+    <span class="step-menu">Nilai → Reset → Hapus rekap</span>
+    <div class="step-desc">
+      Menghapus <em>sheet</em> Bobot, Nilai, Rekap, dan Distribusi.
+      <em>Sheet</em> mahasiswa dan <em>sheet</em> komponen nilai tetap ada.
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number" style="background:#d93025;">!</div>
+      <div class="step-title">Hapus semua sheet</div>
+    </div>
+    <span class="step-menu">Nilai → Reset → Hapus semua sheet</span>
+    <div class="danger">
+      Menghapus <strong>semua</strong> <em>sheet</em> dan mereset <em>spreadsheet</em> ke kondisi awal.
+      Tidak bisa dibatalkan.
+    </div>
+  </div>
+
+  <script>
+    google.script.run
+      .withSuccessHandler(function(status) {
+        document.getElementById('st-mahasiswa').textContent =
+          status.jumlahMahasiswa > 0 ? status.jumlahMahasiswa + ' orang' : '—';
+
+        document.getElementById('st-komponen').textContent =
+          status.jumlahKomponen > 0 ? status.jumlahKomponen + ' komponen' : '—';
+
+        const bobotEl = document.getElementById('st-bobot');
+        if (status.totalBobot === null) {
+          bobotEl.innerHTML = '<span class="badge badge-na">Belum ada rekap</span>';
+        } else if (Math.abs(status.totalBobot - 100) < 0.001) {
+          bobotEl.innerHTML = '<span class="badge badge-ok">100 ✓</span>';
+        } else {
+          bobotEl.innerHTML = '<span class="badge badge-warn">' + status.totalBobot + ' ✗</span>';
+        }
+      })
+      .getStatus();
+  </script>
+
+</body>
+</html>

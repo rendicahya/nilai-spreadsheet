@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      color: #202124;
+      padding: 16px 20px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 130px 1fr;
+      gap: 8px 12px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .grid label { font-weight: bold; }
+    select, input[type=text] {
+      width: 100%;
+      padding: 5px 8px;
+      font-size: 13px;
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+    }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 0;
+      cursor: pointer;
+    }
+    .hint {
+      color: #5f6368;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .preview {
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+      padding: 10px 12px;
+      margin: 10px 0 12px;
+      height: 230px;
+      overflow-y: auto;
+      background: #f8f9fa;
+    }
+    .preview .line { margin: 3px 0; }
+    .ok { color: #1E8C45; }
+    .warn { color: #b06000; }
+    .bad { color: #d93025; }
+    .muted { color: #5f6368; }
+    details { margin: 2px 0 6px 14px; font-size: 12px; }
+    summary { cursor: pointer; color: #1a73e8; }
+    details ul { margin: 4px 0 0 18px; }
+    table.contoh { border-collapse: collapse; margin: 4px 0 6px 14px; font-size: 12px; }
+    table.contoh td, table.contoh th { border: 1px solid #dadce0; padding: 2px 8px; text-align: left; }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    button {
+      padding: 6px 16px;
+      font-size: 13px;
+      border-radius: 4px;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-cancel { background: #f1f3f4; color: #202124; }
+    .btn-ok { background: #1a73e8; color: white; }
+    .btn-ok:disabled { background: #f1f3f4; color: #aaa; cursor: default; }
+    .error { color: #d93025; font-size: 12px; margin-bottom: 10px; display: none; }
+    #hasil { display: none; }
+    #hasil .line { margin: 6px 0; }
+  </style>
+</head>
+<body>
+  <div id="form">
+    <div class="grid">
+      <label for="kolomNim">Kolom NIM</label>
+      <select id="kolomNim"></select>
+
+      <label for="kolomNilai">Kolom nilai</label>
+      <select id="kolomNilai"></select>
+
+      <label for="skala">Rentang nilai asal</label>
+      <select id="skala">
+        <option value="auto">Otomatis</option>
+        <option value="100">0–100 (apa adanya)</option>
+        <option value="10">0–10 (dikali 10)</option>
+      </select>
+
+      <label for="target">Impor ke sheet</label>
+      <select id="target"></select>
+
+      <label for="namaBaru" id="labelNamaBaru" style="display:none;">Nama sheet baru</label>
+      <input type="text" id="namaBaru" style="display:none;">
+    </div>
+
+    <label class="check"><input type="checkbox" id="adaHeader"> Baris pertama adalah judul kolom</label>
+    <label class="check"><input type="checkbox" id="timpa" checked> Timpa nilai yang sudah terisi</label>
+    <label class="check"><input type="checkbox" id="hapusSheet" checked> Hapus sheet Impor setelah selesai</label>
+
+    <div class="hint">Titik dan koma sama-sama dibaca sebagai tanda desimal (8.5 = 8,5).</div>
+
+    <div class="preview" id="preview"><div class="muted">Memuat…</div></div>
+    <p class="error" id="errorMsg"></p>
+
+    <div class="actions">
+      <button class="btn-cancel" onclick="google.script.host.close()">Batal</button>
+      <button class="btn-ok" id="btnOk" onclick="impor()" disabled>Impor</button>
+    </div>
+  </div>
+
+  <div id="hasil">
+    <div id="hasilIsi"></div>
+    <div class="actions" style="margin-top:16px;">
+      <button class="btn-cancel" id="btnHapusNanti" style="display:none;" onclick="hapusSheet()">Hapus sheet Impor</button>
+      <button class="btn-ok" onclick="google.script.host.close()">Tutup</button>
+    </div>
+  </div>
+
+  <script>
+    var info = null;
+    var BARU = '__baru__';
+    var timer = null;
+    var nomorPreview = 0;
+    var previewTerakhir = null;
+
+    function el(id) { return document.getElementById(id); }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"]/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+      });
+    }
+
+    function tampilkanError(pesan) {
+      el('errorMsg').textContent = pesan;
+      el('errorMsg').style.display = pesan ? 'block' : 'none';
+    }
+
+    function labelKolom(k) {
+      if (el('adaHeader').checked && k.judul !== '') return k.huruf + ' — ' + k.judul;
+      return k.huruf + (k.contoh.length ? ' — contoh: ' + k.contoh.join(', ') : ' — (kosong)');
+    }
+
+    function isiPilihanKolom() {
+      ['kolomNim', 'kolomNilai'].forEach(function(id) {
+        var sel = el(id);
+        var nilai = sel.value;
+        sel.innerHTML = '';
+        info.kolom.forEach(function(k) {
+          var opt = document.createElement('option');
+          opt.value = k.index;
+          opt.textContent = labelKolom(k);
+          sel.appendChild(opt);
+        });
+        if (nilai !== '') sel.value = nilai;
+      });
+    }
+
+    function namaBaruDefault() {
+      var k = info.kolom[Number(el('kolomNilai').value)];
+      return el('adaHeader').checked && k && k.judul ? k.judul : '';
+    }
+
+    function aturTarget() {
+      var baru = el('target').value === BARU;
+      el('namaBaru').style.display = baru ? '' : 'none';
+      el('labelNamaBaru').style.display = baru ? '' : 'none';
+      el('timpa').parentNode.style.display = baru ? 'none' : '';
+      if (baru && !el('namaBaru').value) el('namaBaru').value = namaBaruDefault();
+    }
+
+    function opsi() {
+      return {
+        kolomNim: Number(el('kolomNim').value),
+        kolomNilai: Number(el('kolomNilai').value),
+        adaHeader: el('adaHeader').checked,
+        skala: el('skala').value,
+        target: el('target').value === BARU ? '' : el('target').value,
+        targetBaru: el('target').value === BARU,
+        namaBaru: el('namaBaru').value,
+        timpa: el('timpa').checked,
+        hapusSheet: el('hapusSheet').checked
+      };
+    }
+
+    function jadwalkanPreview() {
+      clearTimeout(timer);
+      timer = setTimeout(muatPreview, 250);
+    }
+
+    function muatPreview() {
+      var o = opsi();
+      tampilkanError('');
+      if (o.kolomNim === o.kolomNilai) {
+        el('preview').innerHTML = '<div class="bad">Kolom NIM dan kolom nilai tidak boleh sama.</div>';
+        el('btnOk').disabled = true;
+        return;
+      }
+      var nomor = ++nomorPreview;
+      el('preview').innerHTML = '<div class="muted">Menghitung…</div>';
+      el('btnOk').disabled = true;
+      google.script.run
+        .withSuccessHandler(function(p) {
+          if (nomor !== nomorPreview) return;
+          previewTerakhir = p;
+          tampilkanPreview(p);
+          perbaruiTombol();
+        })
+        .withFailureHandler(function(err) {
+          if (nomor !== nomorPreview) return;
+          el('preview').innerHTML = '';
+          tampilkanError(err.message);
+        })
+        .previewImpor(o);
+    }
+
+    function daftar(judul, items, fmt, kelas) {
+      if (!items.length) return '';
+      var isi = items.slice(0, 50).map(function(x) { return '<li>' + esc(fmt(x)) + '</li>'; }).join('');
+      if (items.length > 50) isi += '<li>… dan ' + (items.length - 50) + ' lainnya</li>';
+      return '<div class="line ' + kelas + '">' + esc(judul) + '</div>' +
+        '<details><summary>Lihat daftar</summary><ul>' + isi + '</ul></details>';
+    }
+
+    function tampilkanPreview(p) {
+      var h = '';
+      h += '<div class="line ' + (p.cocok ? 'ok' : 'bad') + '">✓ ' + p.cocok + ' nilai siap diimpor</div>';
+      h += '<div class="line muted">Rentang: ' + (p.skala === '10'
+        ? '0–10, nilai dikali 10'
+        : '0–100, nilai dipakai apa adanya') +
+        (el('skala').value === 'auto' ? ' (terdeteksi otomatis)' : '') + '</div>';
+
+      if (p.contoh.length) {
+        h += '<table class="contoh"><tr><th>NIM</th><th>Asli</th><th>Hasil</th></tr>' +
+          p.contoh.map(function(c) {
+            return '<tr><td>' + esc(c.nim) + '</td><td>' + esc(c.asli) + '</td><td>' + esc(c.hasil) + '</td></tr>';
+          }).join('') + '</table>';
+      }
+
+      if (p.akanDitimpa) {
+        h += '<div class="line warn">' + p.akanDitimpa + ' nilai yang sudah terisi akan ' +
+          (el('timpa').checked ? 'ditimpa' : 'dilewati (tidak ditimpa)') + '</div>';
+      }
+      h += daftar(p.tidakTerdaftar.length + ' NIM tidak terdaftar di sheet Mahasiswa (dilewati)',
+        p.tidakTerdaftar, function(x) { return 'Baris ' + x.baris + ': ' + x.nim; }, 'bad');
+      h += daftar(p.tidakValid.length + ' baris dengan nilai tidak valid (dilewati)',
+        p.tidakValid, function(x) { return 'Baris ' + x.baris + ': ' + (x.nim || '-') + ' → "' + x.nilai + '" (' + x.alasan + ')'; }, 'bad');
+      h += daftar(p.ganda.length + ' NIM muncul lebih dari sekali (hanya yang pertama dipakai)',
+        p.ganda, function(x) { return 'Baris ' + x.baris + ': ' + x.nim; }, 'warn');
+      h += daftar(p.tanpaNilai.length + ' mahasiswa tidak mendapat nilai dari data ini',
+        p.tanpaNilai, function(x) { return x.nim + ' — ' + x.nama; }, 'warn');
+
+      el('preview').innerHTML = h;
+    }
+
+    function perbaruiTombol() {
+      var o = opsi();
+      var siap = previewTerakhir && previewTerakhir.cocok > 0 && o.kolomNim !== o.kolomNilai;
+      if (o.targetBaru && !o.namaBaru.trim()) siap = false;
+      if (!o.targetBaru && !o.target) siap = false;
+      el('btnOk').disabled = !siap;
+    }
+
+    function impor() {
+      el('btnOk').disabled = true;
+      el('btnOk').textContent = 'Mengimpor…';
+      tampilkanError('');
+      google.script.run
+        .withSuccessHandler(tampilkanHasil)
+        .withFailureHandler(function(err) {
+          tampilkanError(err.message);
+          el('btnOk').textContent = 'Impor';
+          perbaruiTombol();
+        })
+        .jalankanImpor(opsi());
+    }
+
+    function tampilkanHasil(r) {
+      var h = '<div class="line ok">✓ ' + r.ditulis + ' nilai diimpor ke sheet "' + esc(r.sheet) + '".</div>';
+      if (r.dilewati) h += '<div class="line warn">' + r.dilewati + ' nilai lama tidak ditimpa.</div>';
+      if (r.tidakTerdaftar) h += '<div class="line bad">' + r.tidakTerdaftar + ' NIM tidak terdaftar dilewati.</div>';
+      if (r.tidakValid) h += '<div class="line bad">' + r.tidakValid + ' nilai tidak valid dilewati.</div>';
+      if (r.ganda) h += '<div class="line warn">' + r.ganda + ' NIM ganda dilewati.</div>';
+      if (r.tanpaNilai) h += '<div class="line warn">' + r.tanpaNilai + ' mahasiswa tidak mendapat nilai dari data ini.</div>';
+      h += '<div class="line muted">' + (r.sheetDihapus
+        ? 'Sheet Impor sudah dihapus.'
+        : 'Sheet Impor masih ada, bisa dipakai untuk mengimpor kolom lain.') + '</div>';
+      el('hasilIsi').innerHTML = h;
+      el('btnHapusNanti').style.display = r.sheetDihapus ? 'none' : '';
+      el('form').style.display = 'none';
+      el('hasil').style.display = 'block';
+    }
+
+    function hapusSheet() {
+      el('btnHapusNanti').disabled = true;
+      google.script.run
+        .withSuccessHandler(function() { google.script.host.close(); })
+        .hapusSheetImpor();
+    }
+
+    google.script.run
+      .withSuccessHandler(function(i) {
+        info = i;
+        el('adaHeader').checked = i.adaHeader;
+        isiPilihanKolom();
+        el('kolomNim').value = i.tebakNim;
+        el('kolomNilai').value = i.tebakNilai;
+
+        var target = el('target');
+        i.targets.forEach(function(name) {
+          var opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name;
+          target.appendChild(opt);
+        });
+        var opt = document.createElement('option');
+        opt.value = BARU;
+        opt.textContent = '+ Buat sheet nilai baru';
+        target.appendChild(opt);
+        if (!i.targets.length) target.value = BARU;
+        aturTarget();
+
+        ['kolomNim', 'kolomNilai', 'skala', 'target', 'timpa'].forEach(function(id) {
+          el(id).addEventListener('change', function() {
+            if (id === 'target') aturTarget();
+            jadwalkanPreview();
+          });
+        });
+        el('adaHeader').addEventListener('change', function() {
+          isiPilihanKolom();
+          jadwalkanPreview();
+        });
+        el('namaBaru').addEventListener('input', perbaruiTombol);
+
+        muatPreview();
+      })
+      .withFailureHandler(function(err) {
+        el('preview').innerHTML = '';
+        tampilkanError(err.message);
+      })
+      .getImporInfo();
+  </script>
+</body>
+</html>

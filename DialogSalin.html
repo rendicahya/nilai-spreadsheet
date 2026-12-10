@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      color: #202124;
+      padding: 20px;
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-weight: bold; margin-bottom: 4px; }
+    input[type=text], input[type=number] {
+      width: 100%;
+      padding: 6px 8px;
+      font-size: 13px;
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+    }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 6px 0;
+      cursor: pointer;
+    }
+    .hint {
+      color: #5f6368;
+      font-size: 12px;
+      margin: 12px 0;
+      line-height: 1.5;
+    }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    button {
+      padding: 6px 16px;
+      font-size: 13px;
+      border-radius: 4px;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-cancel { background: #f1f3f4; color: #202124; }
+    .btn-ok { background: #1a73e8; color: white; }
+    .btn-ok:disabled { background: #f1f3f4; color: #aaa; cursor: default; }
+    .error { color: #d93025; font-size: 12px; margin-bottom: 12px; display: none; }
+    #hasil { display: none; line-height: 1.6; }
+    #hasil a { color: #1a73e8; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div id="form">
+    <div class="field">
+      <label for="nama">Nama spreadsheet baru</label>
+      <input type="text" id="nama">
+    </div>
+
+    <label class="check"><input type="checkbox" id="pertahankanMahasiswa"> Pertahankan daftar mahasiswa</label>
+    <div class="field" id="fieldJumlah" style="margin-top:8px;">
+      <label for="jumlah">Jumlah mahasiswa kelas baru</label>
+      <input type="number" id="jumlah" min="1" max="1000">
+    </div>
+    <label class="check" id="labelKunci"><input type="checkbox" id="pertahankanKunci" checked> Pertahankan kunci jawaban ujian pilihan ganda</label>
+
+    <div class="hint">
+      Yang disalin: sheet komponen nilai, bobot, dan batas nilai huruf. Semua isian nilai dan jawaban dikosongkan.
+      Sheet Rekap dan Distribusi tidak disalin; jalankan "Perbarui rekap" di spreadsheet baru setelah nilai terisi.
+      Spreadsheet baru disimpan di folder Drive yang sama.
+    </div>
+
+    <p class="error" id="errorMsg"></p>
+    <div class="actions">
+      <button class="btn-cancel" onclick="google.script.host.close()">Batal</button>
+      <button class="btn-ok" id="btnOk" onclick="salin()" disabled>Salin</button>
+    </div>
+  </div>
+
+  <div id="hasil">
+    <p>Spreadsheet baru sudah dibuat:</p>
+    <p style="margin:8px 0 16px;"><a id="link" target="_blank"></a></p>
+    <div class="actions">
+      <button class="btn-ok" onclick="google.script.host.close()">Tutup</button>
+    </div>
+  </div>
+
+  <script>
+    function el(id) { return document.getElementById(id); }
+
+    function aturJumlah() {
+      el('fieldJumlah').style.display = el('pertahankanMahasiswa').checked ? 'none' : '';
+    }
+
+    el('pertahankanMahasiswa').addEventListener('change', aturJumlah);
+
+    google.script.run
+      .withSuccessHandler(function(info) {
+        el('nama').value = info.namaDefault;
+        el('jumlah').value = info.jumlahMahasiswa || 1;
+        if (!info.adaKunci) el('labelKunci').style.display = 'none';
+        el('btnOk').disabled = false;
+      })
+      .getSalinInfo();
+
+    function salin() {
+      var msg = el('errorMsg');
+      msg.style.display = 'none';
+      el('btnOk').disabled = true;
+      el('btnOk').textContent = 'Menyalin…';
+
+      google.script.run
+        .withSuccessHandler(function(r) {
+          el('link').textContent = r.nama;
+          el('link').href = r.url;
+          el('form').style.display = 'none';
+          el('hasil').style.display = 'block';
+        })
+        .withFailureHandler(function(err) {
+          msg.textContent = err.message;
+          msg.style.display = 'block';
+          el('btnOk').disabled = false;
+          el('btnOk').textContent = 'Salin';
+        })
+        .salinKeKelasBaru({
+          nama: el('nama').value,
+          jumlahMahasiswa: Number(el('jumlah').value),
+          pertahankanMahasiswa: el('pertahankanMahasiswa').checked,
+          pertahankanKunci: el('pertahankanKunci').checked
+        });
+    }
+  </script>
+</body>
+</html>
