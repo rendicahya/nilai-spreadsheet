@@ -37,6 +37,7 @@ function onOpen() {
 
   menu.addSeparator();
   menu.addItem("Panduan", "showPanduan");
+  menu.addItem("Perbarui skrip dari GitHub", "perbaruiDariGithub");
 
   menu.addToUi();
 
@@ -1988,4 +1989,172 @@ function salinKeKelasBaru(opts) {
   }
 
   return { nama, url: baru.getUrl() };
+}
+
+// ===================== Perbarui skrip dari GitHub =====================
+
+const UPDATE_REPO = { owner: "rendicahya", repo: "nilai-spreadsheet", branch: "main" };
+const UPDATE_PROP = "nilai.installedCommit";
+
+function ambilJson_(url, headers) {
+  const res = UrlFetchApp.fetch(url, { headers: headers || {}, muteHttpExceptions: true });
+  const code = res.getResponseCode();
+  if (code !== 200) {
+    const err = new Error(`HTTP ${code} dari ${url}\n${res.getContentText().slice(0, 500)}`);
+    err.httpCode = code;
+    err.body = res.getContentText();
+    throw err;
+  }
+  return JSON.parse(res.getContentText());
+}
+
+function jenisFileApps_(path) {
+  if (path === "appsscript.json") return { name: "appsscript", type: "JSON" };
+  if (path.endsWith(".gs")) return { name: path.slice(0, -3), type: "SERVER_JS" };
+  if (path.endsWith(".html")) return { name: path.slice(0, -5), type: "HTML" };
+  return null;
+}
+
+function ambilFileDariGithub_() {
+  const { owner, repo, branch } = UPDATE_REPO;
+  const api = `https://api.github.com/repos/${owner}/${repo}`;
+  const gh = { Accept: "application/vnd.github+json" };
+
+  const commit = ambilJson_(`${api}/commits/${branch}`, gh);
+  const tree = ambilJson_(`${api}/git/trees/${commit.sha}`, gh);
+
+  // Ambil berdasarkan SHA commit, bukan nama branch, supaya tidak kena cache lama.
+  const files = tree.tree
+    .filter(e => e.type === "blob" && jenisFileApps_(e.path))
+    .map(e => {
+      const url = `https://raw.githubusercontent.com/${owner}/${repo}/${commit.sha}/${encodeURIComponent(e.path)}`;
+      const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      if (res.getResponseCode() !== 200) throw new Error(`Gagal mengunduh ${e.path} (HTTP ${res.getResponseCode()}).`);
+      return Object.assign({ source: res.getContentText() }, jenisFileApps_(e.path));
+    });
+
+  if (!files.some(f => f.type === "SERVER_JS")) throw new Error("Tidak ada file .gs di repo.");
+
+  return {
+    sha: commit.sha,
+    pesan: commit.commit.message.split("\n")[0],
+    tanggal: new Date(commit.commit.committer.date),
+    files
+  };
+}
+
+function scriptApiUrl_() {
+  return `https://script.googleapis.com/v1/projects/${ScriptApp.getScriptId()}/content`;
+}
+
+function pesanErrorScriptApi_(e) {
+  const body = String(e.body || e.message || "");
+  if (body.includes("has not enabled the Apps Script API") || body.includes("usersettings")) {
+    return "Apps Script API belum diaktifkan untuk akun Anda.\n\n"
+      + "Buka https://script.google.com/home/usersettings, aktifkan \"Google Apps Script API\", "
+      + "tunggu beberapa menit, lalu coba lagi.";
+  }
+  if (e.httpCode === 403 && body.includes("insufficient")) {
+    return "Izin akses belum lengkap. Pastikan file appsscript.json berisi scope "
+      + "https://www.googleapis.com/auth/script.projects (lihat README), lalu jalankan lagi dan setujui izinnya.";
+  }
+  return e.message;
+}
+
+function perbaruiDariGithub() {
+  const ui = SpreadsheetApp.getUi();
+  const tz = Session.getScriptTimeZone();
+  const props = PropertiesService.getScriptProperties();
+  const terpasang = props.getProperty(UPDATE_PROP);
+
+  let rilis;
+  try {
+    rilis = ambilFileDariGithub_();
+  } catch (e) {
+    ui.alert("Perbarui Skrip", `Gagal mengambil data dari GitHub:\n\n${e.message}`, ui.ButtonSet.OK);
+    return;
+  }
+
+  const pendek = rilis.sha.slice(0, 7);
+  const tanggal = Utilities.formatDate(rilis.tanggal, tz, "d MMM yyyy HH:mm");
+
+  if (terpasang === rilis.sha) {
+    const lagi = ui.alert(
+      "Perbarui Skrip",
+      `Skrip sudah versi terbaru (${pendek}, ${tanggal}):\n"${rilis.pesan}"\n\nPasang ulang tetap?`,
+      ui.ButtonSet.YES_NO
+    );
+    if (lagi !== ui.Button.YES) return;
+  }
+
+  const token = ScriptApp.getOAuthToken();
+  const auth = { Authorization: `Bearer ${token}` };
+
+  let sekarang;
+  try {
+    sekarang = ambilJson_(scriptApiUrl_(), auth);
+  } catch (e) {
+    ui.alert("Perbarui Skrip", pesanErrorScriptApi_(e), ui.ButtonSet.OK);
+    return;
+  }
+
+  const namaBaru = new Set(rilis.files.map(f => f.name));
+  const dihapus = (sekarang.files || [])
+    .filter(f => f.name !== "appsscript" && !namaBaru.has(f.name))
+    .map(f => f.name);
+
+  // Manifest: pakai dari repo bila ada, tapi pertahankan zona waktu proyek ini.
+  const manifestLama = (sekarang.files || []).find(f => f.name === "appsscript");
+  let manifest = rilis.files.find(f => f.name === "appsscript");
+  if (manifest && manifestLama) {
+    try {
+      const m = JSON.parse(manifest.source);
+      const lama = JSON.parse(manifestLama.source);
+      if (lama.timeZone) m.timeZone = lama.timeZone;
+      manifest = { name: "appsscript", type: "JSON", source: JSON.stringify(m, null, 2) };
+    } catch (_) { /* pakai apa adanya */ }
+  }
+  manifest = manifest || manifestLama;
+  if (!manifest) {
+    ui.alert("Perbarui Skrip", "Manifest appsscript.json tidak ditemukan.", ui.ButtonSet.OK);
+    return;
+  }
+
+  const daftar = rilis.files.filter(f => f.name !== "appsscript").map(f => f.name).join(", ");
+  let teks = `Versi terbaru di GitHub: ${pendek} (${tanggal})\n"${rilis.pesan}"\n\n`
+    + `File yang akan ditimpa: ${daftar}.`;
+  if (dihapus.length) {
+    teks += `\n\nFile berikut tidak ada di repo dan akan DIHAPUS dari proyek: ${dihapus.join(", ")}.`;
+  }
+  teks += "\n\nData di spreadsheet tidak berubah. Lanjutkan?";
+  if (ui.alert("Perbarui Skrip", teks, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+
+  const payload = {
+    files: rilis.files
+      .filter(f => f.name !== "appsscript")
+      .concat([manifest])
+      .map(f => ({ name: f.name, type: f.type, source: f.source }))
+  };
+
+  const res = UrlFetchApp.fetch(scriptApiUrl_(), {
+    method: "put",
+    contentType: "application/json",
+    headers: auth,
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) {
+    const err = new Error(`HTTP ${res.getResponseCode()}\n${res.getContentText().slice(0, 500)}`);
+    err.httpCode = res.getResponseCode();
+    err.body = res.getContentText();
+    ui.alert("Perbarui Skrip", `Gagal memperbarui:\n\n${pesanErrorScriptApi_(err)}`, ui.ButtonSet.OK);
+    return;
+  }
+
+  props.setProperty(UPDATE_PROP, rilis.sha);
+  ui.alert(
+    "Perbarui Skrip",
+    `Berhasil diperbarui ke ${pendek}.\n\nMuat ulang halaman spreadsheet (F5) agar menu dan fitur baru aktif.`,
+    ui.ButtonSet.OK
+  );
 }

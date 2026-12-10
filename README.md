@@ -35,10 +35,29 @@ Google Apps Script untuk mengelola nilai mahasiswa di Google Sheets. Semua fitur
    | `Dialoghapus` | `Dialoghapus.html` |
    | `Dialogrename` | `Dialogrename.html` |
 
-4. Simpan, lalu muat ulang *spreadsheet*. Menu **Nilai** muncul di bilah menu.
-5. Saat pertama menjalankan menu, Google meminta izin. Izin yang diminta: akses ke *spreadsheet* ini dan Google Drive (untuk Export PDF dan Salin struktur ke kelas baru).
+4. Buka **Setelan proyek** (ikon roda gigi), centang **Tampilkan file manifes "appsscript.json" di editor**, lalu ganti isi `appsscript.json` dengan isi `appsscript.json` dari repo ini.
+5. Simpan, lalu muat ulang *spreadsheet*. Menu **Nilai** muncul di bilah menu.
+6. Saat pertama menjalankan menu, Google meminta izin. Izin yang diminta:
+   - akses ke *spreadsheet* ini;
+   - Google Drive, untuk Export PDF dan Salin struktur ke kelas baru;
+   - koneksi ke layanan luar, untuk Export PDF dan mengunduh pembaruan dari GitHub;
+   - mengelola proyek Apps Script, untuk menimpa *script* saat pembaruan.
 
-Untuk memperbarui ke versi baru, salin ulang *file* yang berubah ke editor dengan cara yang sama.
+### Memperbarui ke versi terbaru
+
+Setelah pemasangan, versi baru tidak perlu disalin manual lagi:
+
+1. Sekali saja: buka https://script.google.com/home/usersettings dan aktifkan **Google Apps Script API**.
+2. Jalankan *Nilai → Perbarui skrip dari GitHub*. Dialog menampilkan versi terbaru di repo, lalu meminta konfirmasi.
+3. Muat ulang *spreadsheet* (F5).
+
+Yang terjadi saat pembaruan:
+
+- Semua *file* `.gs`, `.html`, dan `appsscript.json` di proyek diganti dengan versi terbaru dari repo. Zona waktu proyek tetap dipertahankan.
+- *File* di editor yang tidak ada di repo **dihapus**. Namanya ditampilkan dulu di dialog konfirmasi.
+- Data di *spreadsheet* tidak tersentuh.
+
+Pembaruan berlaku per *spreadsheet*. Salinan dari *Salin struktur ke kelas baru* diperbarui sendiri-sendiri lewat menu yang sama.
 
 ## Alur penggunaan
 
@@ -68,6 +87,7 @@ Panduan yang sama, lengkap dengan status bobot saat ini, bisa dibuka dari *Nilai
 | **Periksa data** | Mencari data yang kosong, ganda, atau tidak valid |
 | **Salin struktur ke kelas baru** | Membuat salinan kosong untuk kelas lain |
 | **Panduan** | Panduan penggunaan dan status |
+| **Perbarui skrip dari GitHub** | Mengambil versi terbaru *script* dari repo ini |
 
 ## Fitur
 
@@ -185,7 +205,8 @@ Batas nilai huruf bawaan (`CONFIG.GRADE_DATA`) disalin ke *sheet* **Nilai** saat
 ## Struktur repo
 
 ```
-Code.gs             Seluruh logika: menu, pembuatan sheet, impor, rekap, periksa data, salin kelas
+Code.gs             Seluruh logika: menu, pembuatan sheet, impor, rekap, periksa data, salin kelas, pembaruan
+appsscript.json     Manifes proyek (runtime V8 dan daftar izin)
 Panduan.html        Panduan di dalam spreadsheet (Nilai → Panduan)
 DialogRekap.html    Dialog pilih dan urutkan komponen rekap
 DialogImpor.html    Dialog impor nilai dari Excel
