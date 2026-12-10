@@ -39,6 +39,9 @@ function onOpen() {
   menu.addItem("Panduan", "showPanduan");
   menu.addItem("Perbarui skrip dari GitHub", "perbaruiDariGithub");
 
+  menu.addSeparator();
+  menu.addItem(VERSION, "infoVersi");
+
   menu.addToUi();
 
   showPanduan();
@@ -1993,7 +1996,15 @@ function salinKeKelasBaru(opts) {
 
 // ===================== Perbarui skrip dari GitHub =====================
 
-const UPDATE_REPO = { owner: "rendicahya", repo: "nilai-spreadsheet", branch: "main" };
+// Diisi otomatis saat commit (tanggal commit, format v<yy>.<mm>.<dd>).
+const VERSION = "v26.12.10";
+
+function infoVersi() {
+  const ui = SpreadsheetApp.getUi();
+  ui.alert("Versi", `Versi skrip: ${VERSION}\n\nGunakan "Perbarui skrip dari GitHub" untuk memeriksa versi terbaru.`, ui.ButtonSet.OK);
+}
+
+const UPDATE_REPO ={ owner: "rendicahya", repo: "nilai-spreadsheet", branch: "main" };
 const UPDATE_PROP = "nilai.installedCommit";
 
 function ambilJson_(url, headers) {
