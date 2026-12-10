@@ -2005,7 +2005,6 @@ function infoVersi() {
 }
 
 const UPDATE_REPO ={ owner: "rendicahya", repo: "nilai-spreadsheet", branch: "main" };
-const UPDATE_PROP = "nilai.installedCommit";
 
 function ambilJson_(url, headers) {
   const res = UrlFetchApp.fetch(url, { headers: headers || {}, muteHttpExceptions: true });
@@ -2028,30 +2027,31 @@ function jenisFileApps_(path) {
 
 function ambilFileDariGithub_() {
   const { owner, repo, branch } = UPDATE_REPO;
-  const api = `https://api.github.com/repos/${owner}/${repo}`;
-  const gh = { Accept: "application/vnd.github+json" };
+  // Unduh ZIP repo dari codeload.github.com. api.github.com tidak dipakai karena batas
+  // 60 permintaan/jam per IP cepat habis (IP UrlFetch dipakai bersama skrip lain).
+  const url = `https://codeload.github.com/${owner}/${repo}/zip/refs/heads/${branch}?t=${Date.now()}`;
+  const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+  if (res.getResponseCode() !== 200) {
+    throw new Error(`HTTP ${res.getResponseCode()} dari ${url}\n${res.getContentText().slice(0, 300)}`);
+  }
 
-  const commit = ambilJson_(`${api}/commits/${branch}`, gh);
-  const tree = ambilJson_(`${api}/git/trees/${commit.sha}`, gh);
-
-  // Ambil berdasarkan SHA commit, bukan nama branch, supaya tidak kena cache lama.
-  const files = tree.tree
-    .filter(e => e.type === "blob" && jenisFileApps_(e.path))
-    .map(e => {
-      const url = `https://raw.githubusercontent.com/${owner}/${repo}/${commit.sha}/${encodeURIComponent(e.path)}`;
-      const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-      if (res.getResponseCode() !== 200) throw new Error(`Gagal mengunduh ${e.path} (HTTP ${res.getResponseCode()}).`);
-      return Object.assign({ source: res.getContentText() }, jenisFileApps_(e.path));
-    });
+  const blob = res.getBlob().setContentType("application/zip");
+  const files = Utilities.unzip(blob)
+    .map(b => ({ path: b.getName(), blob: b }))
+    // Hanya file di akar repo: "<repo>-<branch>/Code.gs"
+    .map(e => ({ bagian: e.path.split("/").filter(Boolean), blob: e.blob }))
+    .filter(e => e.bagian.length >= 1 && e.bagian.length <= 2)
+    .map(e => ({ nama: e.bagian[e.bagian.length - 1], blob: e.blob }))
+    .filter(e => jenisFileApps_(e.nama))
+    .map(e => Object.assign({ source: e.blob.getDataAsString("UTF-8") }, jenisFileApps_(e.nama)))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   if (!files.some(f => f.type === "SERVER_JS")) throw new Error("Tidak ada file .gs di repo.");
 
-  return {
-    sha: commit.sha,
-    pesan: commit.commit.message.split("\n")[0],
-    tanggal: new Date(commit.commit.committer.date),
-    files
-  };
+  const code = files.find(f => f.type === "SERVER_JS" && /const VERSION = "/.test(f.source));
+  const versi = code ? code.source.match(/const VERSION = "([^"]*)"/)[1] : "(tanpa versi)";
+
+  return { versi, files };
 }
 
 function scriptApiUrl_() {
@@ -2074,9 +2074,6 @@ function pesanErrorScriptApi_(e) {
 
 function perbaruiDariGithub() {
   const ui = SpreadsheetApp.getUi();
-  const tz = Session.getScriptTimeZone();
-  const props = PropertiesService.getScriptProperties();
-  const terpasang = props.getProperty(UPDATE_PROP);
 
   let rilis;
   try {
@@ -2084,18 +2081,6 @@ function perbaruiDariGithub() {
   } catch (e) {
     ui.alert("Perbarui Skrip", `Gagal mengambil data dari GitHub:\n\n${e.message}`, ui.ButtonSet.OK);
     return;
-  }
-
-  const pendek = rilis.sha.slice(0, 7);
-  const tanggal = Utilities.formatDate(rilis.tanggal, tz, "d MMM yyyy HH:mm");
-
-  if (terpasang === rilis.sha) {
-    const lagi = ui.alert(
-      "Perbarui Skrip",
-      `Skrip sudah versi terbaru (${pendek}, ${tanggal}):\n"${rilis.pesan}"\n\nPasang ulang tetap?`,
-      ui.ButtonSet.YES_NO
-    );
-    if (lagi !== ui.Button.YES) return;
   }
 
   const token = ScriptApp.getOAuthToken();
@@ -2107,6 +2092,22 @@ function perbaruiDariGithub() {
   } catch (e) {
     ui.alert("Perbarui Skrip", pesanErrorScriptApi_(e), ui.ButtonSet.OK);
     return;
+  }
+
+  // Bandingkan isi file (selain manifest) dengan yang terpasang.
+  const norm = s => String(s || "").replace(/\r\n/g, "\n").trim();
+  const lamaPerNama = {};
+  (sekarang.files || []).forEach(f => { lamaPerNama[f.name] = f; });
+  const kodeBaru = rilis.files.filter(f => f.name !== "appsscript");
+  const sama = kodeBaru.length === (sekarang.files || []).filter(f => f.name !== "appsscript").length
+    && kodeBaru.every(f => lamaPerNama[f.name] && norm(lamaPerNama[f.name].source) === norm(f.source));
+  if (sama) {
+    const lagi = ui.alert(
+      "Perbarui Skrip",
+      `Skrip sudah versi terbaru (${rilis.versi}).\n\nPasang ulang tetap?`,
+      ui.ButtonSet.YES_NO
+    );
+    if (lagi !== ui.Button.YES) return;
   }
 
   const namaBaru = new Set(rilis.files.map(f => f.name));
@@ -2132,7 +2133,7 @@ function perbaruiDariGithub() {
   }
 
   const daftar = rilis.files.filter(f => f.name !== "appsscript").map(f => f.name).join(", ");
-  let teks = `Versi terbaru di GitHub: ${pendek} (${tanggal})\n"${rilis.pesan}"\n\n`
+  let teks = `Versi terbaru di GitHub: ${rilis.versi}\n\n`
     + `File yang akan ditimpa: ${daftar}.`;
   if (dihapus.length) {
     teks += `\n\nFile berikut tidak ada di repo dan akan DIHAPUS dari proyek: ${dihapus.join(", ")}.`;
@@ -2162,10 +2163,9 @@ function perbaruiDariGithub() {
     return;
   }
 
-  props.setProperty(UPDATE_PROP, rilis.sha);
   ui.alert(
     "Perbarui Skrip",
-    `Berhasil diperbarui ke ${pendek}.\n\nMuat ulang halaman spreadsheet (F5) agar menu dan fitur baru aktif.`,
+    `Berhasil diperbarui ke ${rilis.versi}.\n\nMuat ulang halaman spreadsheet (F5) agar menu dan fitur baru aktif.`,
     ui.ButtonSet.OK
   );
 }
