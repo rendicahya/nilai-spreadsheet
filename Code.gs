@@ -706,22 +706,34 @@ function urutkanSesuai(exams, order) {
     .map(x => x.exam);
 }
 
+// Sheet berawalan "#" tidak ikut rekap kecuali user sendiri mencentangnya
+function diabaikanDefault(name) {
+  return name.startsWith("#");
+}
+
+// Sheet yang pernah tampil di dialog rekap ada di config.order: ikuti pilihan user.
+// Sheet yang belum pernah tampil: ikut, kecuali namanya berawalan "#".
+function ikutRekap(name, config) {
+  if (config.order.includes(name)) return !config.excluded.includes(name);
+  return !diabaikanDefault(name);
+}
+
 function getExamSheetsUntukRekap(ss) {
-  const { order, excluded } = getRekapConfig(ss);
+  const config = getRekapConfig(ss);
   return urutkanSesuai(
-    getExamSheets(ss).filter(exam => !excluded.includes(exam.sheetName)),
-    order
+    getExamSheets(ss).filter(exam => ikutRekap(exam.sheetName, config)),
+    config.order
   );
 }
 
 // Dipanggil dari DialogRekap. Urutan dan centang mengikuti rekap terakhir;
-// sheet yang belum pernah direkap tercentang dan ditaruh di akhir.
+// sheet yang belum pernah direkap ditaruh di akhir dan tercentang, kecuali berawalan "#".
 function getRekapCandidates() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const { order, excluded } = getRekapConfig(ss);
-  return urutkanSesuai(getExamSheets(ss), order).map(exam => ({
+  const config = getRekapConfig(ss);
+  return urutkanSesuai(getExamSheets(ss), config.order).map(exam => ({
     name: exam.sheetName,
-    checked: !excluded.includes(exam.sheetName)
+    checked: ikutRekap(exam.sheetName, config)
   }));
 }
 
@@ -1240,13 +1252,20 @@ function renameSheetUjian(namaLama, namaBaru) {
     if (kunciSheet) kunciSheet.setName(namaUjianBaru + CONFIG.KEY_SUFFIX);
   }
 
-  // Pertahankan posisi dan status centang sheet ini di pilihan rekap
+  // Pertahankan posisi dan status centang sheet ini di pilihan rekap.
+  // Kalau awalan "#" ditambah/dibuang, status centangnya kembali ke default (posisi tetap).
   const config = getRekapConfig(ss);
   if (config.order.includes(namaLama) || config.excluded.includes(namaLama)) {
     const ganti = n => n === namaLama ? namaBaru : n;
+    const resetCentang = diabaikanDefault(namaLama) !== diabaikanDefault(namaBaru);
+    const excluded = config.excluded.filter(n => n !== namaLama);
+    const dulunyaDikecualikan = excluded.length !== config.excluded.length;
+    if (resetCentang ? diabaikanDefault(namaBaru) : dulunyaDikecualikan) {
+      excluded.push(namaBaru);
+    }
     setRekapConfig(ss, {
       order: config.order.map(ganti),
-      excluded: config.excluded.map(ganti)
+      excluded
     });
   }
 
