@@ -83,12 +83,12 @@ Panduan yang sama, lengkap dengan status bobot saat ini, bisa dibuka dari *Nilai
 |---|---|
 | **Mahasiswa → Buat daftar mahasiswa** | Membuat *sheet* Mahasiswa (No., NIM, Nama) |
 | **Mahasiswa → Tambah mahasiswa** | Menambah baris di Mahasiswa dan semua *sheet* komponen nilai |
-| **Komponen nilai → Buat sheet nilai** | Komponen nilai biasa, diisi manual, bisa langsung dengan subkomponen |
+| **Komponen nilai → Tambah komponen** | Komponen nilai biasa, diisi manual, bisa langsung dengan subkomponen |
 | **Komponen nilai → Tambah subkomponen** | Menambah subkomponen (mis. Tugas 1, Tugas 2) ke *sheet* nilai yang sedang dibuka |
 | **Komponen nilai → Buat ujian pilihan ganda** | *Sheet* Kunci dan Jawaban, nilai dihitung otomatis |
 | **Komponen nilai → Impor nilai dari Excel** | Impor nilai, dicocokkan per NIM |
-| **Komponen nilai → Hapus komponen nilai** | Menghapus komponen (pasangan Kunci ikut terhapus) |
-| **Komponen nilai → Ganti nama komponen nilai** | Mengganti nama komponen (pasangan Kunci ikut berganti) |
+| **Komponen nilai → Hapus komponen** | Menghapus komponen (pasangan Kunci ikut terhapus) |
+| **Komponen nilai → Ganti nama komponen** | Mengganti nama komponen (pasangan Kunci ikut berganti) |
 | **Rekap → Buat rekap** | Memilih komponen, membuat Bobot, Nilai, Rekap, Distribusi |
 | **Rekap → Perbarui rekap** | Memperbarui Rekap dan Distribusi tanpa menghapus bobot |
 | **Rekap → Export PDF** | Rekap dan Distribusi ke PDF di Google Drive |
@@ -117,7 +117,7 @@ Panduan yang sama, lengkap dengan status bobot saat ini, bisa dibuka dari *Nilai
 
 Satu komponen nilai bisa tersusun dari beberapa subkomponen, misalnya Tugas = Tugas 1, Tugas 2, Tugas 3.
 
-- Saat *Buat sheet nilai*, isi daftar subkomponen dipisah koma, atau kosongkan untuk satu kolom nilai saja.
+- Saat *Tambah komponen*, isi daftar subkomponen dipisah koma, atau kosongkan untuk satu kolom nilai saja.
 - Untuk *sheet* yang sudah ada, buka *sheet*-nya lalu jalankan *Komponen nilai → Tambah subkomponen*. Kolom baru disisipkan sebelum kolom Nilai. Menu yang sama dipakai untuk menambah subkomponen berikutnya.
 - Bila kolom Nilai sudah berisi nilai saat subkomponen pertama ditambahkan, nilai itu dipindah menjadi subkomponen pertama (namanya ditanyakan).
 - Kolom Nilai menjadi rumus rata-rata semua subkomponen: jumlah nilai subkomponen / banyak subkomponen, dengan subkomponen kosong dihitung 0. Nilai kosong bila semua subkomponen masih kosong.

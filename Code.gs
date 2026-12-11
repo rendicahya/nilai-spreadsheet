@@ -77,13 +77,13 @@ function menuSpec() {
       i("Tambah mahasiswa", "tambahMahasiswa"),
     ]],
     ["Komponen nilai", [
-      i("Buat sheet nilai", "buatScoreSheet"),
+      i("Tambah komponen", "buatScoreSheet"),
       i("Tambah subkomponen", "tambahSubkomponen"),
       i("Buat ujian pilihan ganda", "buatTestSheet"),
       i("Impor nilai dari Excel", "showImporNilai"),
       "-",
-      i("Hapus komponen nilai", "showHapusSheetUjian"),
-      i("Ganti nama komponen nilai", "showRenameSheetUjian"),
+      i("Hapus komponen", "showHapusSheetUjian"),
+      i("Ganti nama komponen", "showRenameSheetUjian"),
     ]],
     ["Rekap", [
       i("Buat rekap", "buatSummary"),
