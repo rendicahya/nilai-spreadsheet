@@ -83,7 +83,8 @@ Panduan yang sama, lengkap dengan status bobot saat ini, bisa dibuka dari *Nilai
 |---|---|
 | **Mahasiswa → Buat daftar mahasiswa** | Membuat *sheet* Mahasiswa (No., NIM, Nama) |
 | **Mahasiswa → Tambah mahasiswa** | Menambah baris di Mahasiswa dan semua *sheet* komponen nilai |
-| **Komponen nilai → Buat sheet nilai** | Komponen nilai biasa, diisi manual |
+| **Komponen nilai → Buat sheet nilai** | Komponen nilai biasa, diisi manual, bisa langsung dengan subkomponen |
+| **Komponen nilai → Tambah subkomponen** | Menambah subkomponen (mis. Tugas 1, Tugas 2) ke *sheet* nilai yang sedang dibuka |
 | **Komponen nilai → Buat ujian pilihan ganda** | *Sheet* Kunci dan Jawaban, nilai dihitung otomatis |
 | **Komponen nilai → Impor nilai dari Excel** | Impor nilai, dicocokkan per NIM |
 | **Komponen nilai → Hapus komponen nilai** | Menghapus komponen (pasangan Kunci ikut terhapus) |
@@ -111,6 +112,18 @@ Panduan yang sama, lengkap dengan status bobot saat ini, bisa dibuka dari *Nilai
 - Satu kolom nilai per mahasiswa, rentang 0–100.
 - Warna sel mengikuti nilai (hijau = tinggi, merah = rendah).
 - Nilai yang bukan angka atau di luar 0–100 ditandai merah tua. Ini termasuk nilai hasil *paste* yang lolos dari validasi bawaan.
+
+### Subkomponen
+
+Satu komponen nilai bisa tersusun dari beberapa subkomponen, misalnya Tugas = Tugas 1, Tugas 2, Tugas 3.
+
+- Saat *Buat sheet nilai*, isi daftar subkomponen dipisah koma, atau kosongkan untuk satu kolom nilai saja.
+- Untuk *sheet* yang sudah ada, buka *sheet*-nya lalu jalankan *Komponen nilai → Tambah subkomponen*. Kolom baru disisipkan sebelum kolom Nilai. Menu yang sama dipakai untuk menambah subkomponen berikutnya.
+- Bila kolom Nilai sudah berisi nilai saat subkomponen pertama ditambahkan, nilai itu dipindah menjadi subkomponen pertama (namanya ditanyakan).
+- Kolom Nilai menjadi rumus rata-rata semua subkomponen: jumlah nilai subkomponen / banyak subkomponen, dengan subkomponen kosong dihitung 0. Nilai kosong bila semua subkomponen masih kosong.
+- Rekap tetap membaca kolom Nilai, jadi tidak ada yang berubah di rekap.
+- Impor nilai dari Excel ditujukan ke subkomponen (`Tugas › Tugas 2`), bukan ke kolom Nilai. *Periksa data* dan peringatan nilai kosong juga melaporkan per subkomponen.
+- Nama subkomponen bisa diganti langsung di judul kolomnya. Untuk menghapus subkomponen, hapus kolomnya; rumus Nilai menyesuaikan sendiri.
 
 ### Ujian pilihan ganda
 
@@ -185,7 +198,7 @@ Membuat salinan *spreadsheet* di *folder* yang sama, termasuk *script*-nya, sehi
 | *Sheet* | Dibuat oleh | Isi |
 |---|---|---|
 | Mahasiswa | Buat daftar mahasiswa | No., NIM, Nama |
-| `<nama>` | Buat *sheet* nilai / Impor | No., NIM, Nama, Nilai |
+| `<nama>` | Buat *sheet* nilai / Impor | No., NIM, Nama, [subkomponen…], Nilai |
 | `<nama>: Kunci` | Buat ujian pilihan ganda | Kunci jawaban per kode soal |
 | `<nama>: Jawaban` | Buat ujian pilihan ganda | Kode soal, jawaban, nilai otomatis |
 | Impor | Impor nilai dari Excel | Data tempelan sementara |

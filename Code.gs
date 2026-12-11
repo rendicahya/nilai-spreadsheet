@@ -24,6 +24,7 @@ const MENU_SLOT = {
   showSalinKelas: 14,
   showPanduan: 15,
   infoVersi: 16,
+  tambahSubkomponen: 17,
 };
 
 function menuFn_(nama) {
@@ -62,6 +63,7 @@ function m13() { return menu(13); }
 function m14() { return menu(14); }
 function m15() { return menu(15); }
 function m16() { return menu(16); }
+function m17() { return menu(17); }
 
 // Susunan menu sebagai data. Skrip penghubung menyimpannya (lihat dataPembuka) agar menu
 // lengkap bisa langsung dipasang saat spreadsheet dibuka. onOpen sebagai simple trigger
@@ -76,6 +78,7 @@ function menuSpec() {
     ]],
     ["Komponen nilai", [
       i("Buat sheet nilai", "buatScoreSheet"),
+      i("Tambah subkomponen", "tambahSubkomponen"),
       i("Buat ujian pilihan ganda", "buatTestSheet"),
       i("Impor nilai dari Excel", "showImporNilai"),
       "-",
@@ -430,16 +433,13 @@ function tambahMahasiswaKeKomponen(ss, jumlahLama, jumlahTambah, jumlahBaru) {
       pgScoreRange.setFontWeight("bold");
       applyDynamicNumberFormat(pgScoreRange);
       applyColorScale(sheet, pgScoreRange);
+    } else if (strukturSheetNilai_(sheet).sub.length) {
+      rapikanSheetSub_(sheet, jumlahBaru, lastCol);
     } else {
       const scoreCol = lastCol;
       const scoreRange = sheet.getRange(startRow, scoreCol, jumlahTambah, 1);
 
-      const scoreValidation = SpreadsheetApp.newDataValidation()
-        .requireNumberBetween(0, 100)
-        .setAllowInvalid(false)
-        .setHelpText("Nilai harus antara 0 dan 100")
-        .build();
-      scoreRange.setDataValidation(scoreValidation);
+      scoreRange.setDataValidation(validasiNilai_());
       applyDynamicNumberFormat(scoreRange);
       applyColorScale(sheet, scoreRange);
       applyInvalidScoreRule(sheet, sheet.getRange(2, scoreCol, jumlahBaru, 1));
@@ -491,9 +491,29 @@ function buatScoreSheet() {
     return;
   }
 
+  const subResponse = ui.prompt(
+    "Subkomponen (opsional)",
+    "Bila nilai ini tersusun dari beberapa bagian, masukkan namanya dipisah koma "
+      + "(contoh: Tugas 1, Tugas 2, Tugas 3). Nilai = rata-rata semua bagian, yang kosong dihitung 0.\n\n"
+      + "Kosongkan untuk satu kolom nilai saja. Subkomponen juga bisa ditambah nanti.",
+    ui.ButtonSet.OK_CANCEL
+  );
+
+  if (subResponse.getSelectedButton() !== ui.Button.OK) return;
+
+  const namaSub = parseNamaSub_(subResponse.getResponseText());
+  if (namaSub.length) {
+    const err = cekNamaSub_(namaSub, []);
+    if (err) {
+      ui.alert(err);
+      return;
+    }
+  }
+
   if (!confirmOverwriteIfExists(ui, ss, namaSheet)) return;
 
-  buatScoreSheetBaru(ss, namaSheet, mahasiswaCount);
+  const sheet = buatScoreSheetBaru(ss, namaSheet, mahasiswaCount);
+  if (namaSub.length) sisipkanSub_(sheet, mahasiswaCount, namaSub, null);
   removeDefaultSheet1(ss);
 }
 
@@ -510,15 +530,9 @@ function buatScoreSheetBaru(ss, namaSheet, mahasiswaCount) {
     .getRange(2, 1, mahasiswaCount, 3)
     .setFormulas(getMahasiswaFormulas(mahasiswaCount));
 
-  const scoreValidation = SpreadsheetApp.newDataValidation()
-    .requireNumberBetween(0, 100)
-    .setAllowInvalid(false)
-    .setHelpText("Nilai harus antara 0 dan 100")
-    .build();
-
   sheet
     .getRange(2, 4, mahasiswaCount, 1)
-    .setDataValidation(scoreValidation);
+    .setDataValidation(validasiNilai_());
 
   const scoreRange = sheet.getRange(2, 4, mahasiswaCount, 1);
   applyDynamicNumberFormat(scoreRange);
@@ -536,6 +550,190 @@ function buatScoreSheetBaru(ss, namaSheet, mahasiswaCount) {
 
   sheet.setFrozenRows(1);
   return sheet;
+}
+
+// ===================== Subkomponen =====================
+// Sheet nilai biasa bisa punya beberapa kolom subkomponen (mis. Tugas 1, Tugas 2) di antara
+// Nama dan Nilai: No. | NIM | Nama | Sub 1 .. Sub n | Nilai. Kolom Nilai tetap paling kanan
+// (dibaca Rekap lewat COUNTA baris judul) dan berisi rumus rata-rata subkomponen; sel
+// subkomponen yang kosong dihitung 0. Nilai kosong bila semua subkomponen masih kosong.
+
+const KOLOM_SUB_PERTAMA = 4;
+const MAKS_SUB = 50;
+const PEMISAH_SUB = " › ";
+
+function validasiNilai_() {
+  return SpreadsheetApp.newDataValidation()
+    .requireNumberBetween(0, 100)
+    .setAllowInvalid(false)
+    .setHelpText("Nilai harus antara 0 dan 100")
+    .build();
+}
+
+function rumusRataSub_(row, nilaiCol) {
+  const rg = `${columnToLetter(KOLOM_SUB_PERTAMA)}${row}:${columnToLetter(nilaiCol - 1)}${row}`;
+  return `=IF(COUNT(${rg})=0,"",SUM(${rg})/COLUMNS(${rg}))`;
+}
+
+// Struktur sheet nilai biasa. sub kosong bila sheet hanya punya satu kolom Nilai.
+// Sheet dianggap bersubkomponen hanya bila kolom terakhirnya berisi rumus rata-rata dari
+// fitur ini, supaya kolom tambahan buatan sendiri tidak ikut ditimpa.
+function strukturSheetNilai_(sheet) {
+  const nilaiCol = Math.max(KOLOM_SUB_PERTAMA, sheet.getLastColumn());
+  const hasil = { nilaiCol, sub: [], lain: nilaiCol > KOLOM_SUB_PERTAMA };
+  if (nilaiCol <= KOLOM_SUB_PERTAMA || sheet.getLastRow() < 2) return hasil;
+
+  const rumus = sheet.getRange(2, nilaiCol).getFormula();
+  if (!/^=IF\(COUNT\(/i.test(rumus)) return hasil;
+
+  const header = sheet.getRange(1, 1, 1, nilaiCol).getValues()[0];
+  for (let c = KOLOM_SUB_PERTAMA; c < nilaiCol; c++) {
+    hasil.sub.push({ col: c, nama: String(header[c - 1]) });
+  }
+  hasil.lain = false;
+  return hasil;
+}
+
+function parseNamaSub_(teks) {
+  return String(teks || "").split(",").map(s => s.trim()).filter(Boolean);
+}
+
+function cekNamaSub_(nama, sudahAda) {
+  if (!nama.length) return "Nama subkomponen tidak boleh kosong.";
+  if (sudahAda.length + nama.length > MAKS_SUB) return `Subkomponen terlalu banyak (maks ${MAKS_SUB}).`;
+  const dipakai = new Set(["no.", "nim", "nama", "nilai", ...sudahAda.map(n => n.toLowerCase())]);
+  for (const n of nama) {
+    if (n.length > 100) return `Nama subkomponen "${n.slice(0, 20)}…" terlalu panjang.`;
+    const k = n.toLowerCase();
+    if (dipakai.has(k)) return `Nama "${n}" sudah dipakai di sheet ini.`;
+    dipakai.add(k);
+  }
+  return null;
+}
+
+// Menyisipkan kolom subkomponen sebelum kolom Nilai. Bila namaPindahan diisi, isi kolom
+// Nilai yang lama dipindah ke subkomponen pertama bernama namaPindahan.
+function sisipkanSub_(sheet, count, nama, namaPindahan) {
+  const lama = strukturSheetNilai_(sheet);
+  const judul = namaPindahan ? [namaPindahan, ...nama] : nama;
+  const nilaiCol = lama.nilaiCol + judul.length;
+
+  sheet.insertColumnsBefore(lama.nilaiCol, judul.length);
+  sheet.getRange(1, lama.nilaiCol, 1, judul.length).setValues([judul]);
+
+  if (namaPindahan) {
+    const isi = sheet.getRange(2, nilaiCol, count, 1).getValues();
+    sheet.getRange(2, lama.nilaiCol, count, 1).setValues(isi);
+  }
+
+  rapikanSheetSub_(sheet, count, nilaiCol);
+}
+
+// Memasang ulang format, validasi, rumus Nilai, dan border sheet bersubkomponen.
+function rapikanSheetSub_(sheet, count, nilaiCol) {
+  const jumlahSub = nilaiCol - KOLOM_SUB_PERTAMA;
+
+  formatHeader(sheet.getRange(1, 1, 1, nilaiCol));
+
+  const input = sheet.getRange(2, KOLOM_SUB_PERTAMA, count, jumlahSub);
+  input.setDataValidation(validasiNilai_()).setFontWeight("normal");
+  applyDynamicNumberFormat(input);
+
+  const nilai = sheet.getRange(2, nilaiCol, count, 1);
+  nilai
+    .setDataValidation(null)
+    .setFormulas(Array.from({ length: count }, (_, i) => [rumusRataSub_(i + 2, nilaiCol)]))
+    .setFontWeight("bold");
+  applyDynamicNumberFormat(nilai);
+
+  const semua = sheet.getRange(2, KOLOM_SUB_PERTAMA, count, jumlahSub + 1);
+  sheet.setConditionalFormatRules([]);
+  applyColorScale(sheet, semua);
+  applyInvalidScoreRule(sheet, semua);
+
+  applyTableBorder(sheet, 1, 1, count + 1, nilaiCol);
+  for (let c = KOLOM_SUB_PERTAMA; c <= nilaiCol; c++) {
+    sheet.setColumnWidth(c, CONFIG.COLUMN_WIDTHS.SCORE);
+  }
+}
+
+function tambahSubkomponen() {
+  const ui = SpreadsheetApp.getUi();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getActiveSheet();
+  const namaSheet = sheet.getName();
+
+  if (!getScoreSheetNames(ss).includes(namaSheet)) {
+    ui.alert(
+      "Tambah Subkomponen",
+      "Buka dulu sheet nilai yang ingin diberi subkomponen (bukan sheet ujian pilihan ganda atau sheet sistem), "
+        + "lalu jalankan menu ini lagi.",
+      ui.ButtonSet.OK
+    );
+    return;
+  }
+
+  const mahasiswaSheet = ss.getSheetByName(CONFIG.MAHASISWA_SHEET);
+  const count = mahasiswaSheet ? mahasiswaSheet.getLastRow() - 1 : 0;
+  if (count <= 0) {
+    ui.alert("Data mahasiswa kosong.");
+    return;
+  }
+  if (sheet.getLastRow() - 1 < count) {
+    ui.alert(`Sheet "${namaSheet}" memiliki baris lebih sedikit dari jumlah mahasiswa (${count}).`);
+    return;
+  }
+
+  const struktur = strukturSheetNilai_(sheet);
+  if (struktur.lain) {
+    ui.alert(
+      `Sheet "${namaSheet}" punya kolom tambahan yang tidak dikenali, sehingga subkomponen tidak bisa ditambahkan otomatis. `
+        + "Sheet nilai yang bisa diberi subkomponen berisi kolom No., NIM, Nama, lalu Nilai."
+    );
+    return;
+  }
+
+  const sudahAda = struktur.sub.map(s => s.nama);
+  const response = ui.prompt(
+    `Tambah Subkomponen: ${namaSheet}`,
+    (sudahAda.length ? `Subkomponen saat ini: ${sudahAda.join(", ")}\n\n` : "")
+      + "Nama subkomponen baru, dipisah koma bila lebih dari satu (contoh: Tugas 2, Tugas 3).\n"
+      + "Kolom Nilai menjadi rata-rata semua subkomponen; yang kosong dihitung 0.",
+    ui.ButtonSet.OK_CANCEL
+  );
+  if (response.getSelectedButton() !== ui.Button.OK) return;
+
+  const nama = parseNamaSub_(response.getResponseText());
+  let err = cekNamaSub_(nama, sudahAda);
+  if (err) {
+    ui.alert(err);
+    return;
+  }
+
+  // Sheet tanpa subkomponen yang kolom Nilainya sudah terisi: nilai itu dijadikan subkomponen pertama
+  let namaPindahan = null;
+  if (!struktur.sub.length) {
+    const terisi = sheet.getRange(2, struktur.nilaiCol, count, 1).getValues().some(r => r[0] !== "");
+    if (terisi) {
+      const usul = `${namaSheet} 1`;
+      const r2 = ui.prompt(
+        "Nilai yang Sudah Ada",
+        "Kolom Nilai di sheet ini sudah berisi nilai. Nilai itu dipindah menjadi subkomponen pertama, "
+          + "karena kolom Nilai akan berisi rata-rata.\n\n"
+          + `Nama subkomponen untuk nilai tersebut (kosongkan untuk "${usul}"):`,
+        ui.ButtonSet.OK_CANCEL
+      );
+      if (r2.getSelectedButton() !== ui.Button.OK) return;
+      namaPindahan = r2.getResponseText().trim() || usul;
+      err = cekNamaSub_([namaPindahan, ...nama], sudahAda);
+      if (err) {
+        ui.alert(err);
+        return;
+      }
+    }
+  }
+
+  sisipkanSub_(sheet, count, nama, namaPindahan);
 }
 
 function buatTestSheet() {
@@ -952,14 +1150,20 @@ function cekNilaiKosong(ss, examSheets, mahasiswaCount) {
     if (exam.sheetName.endsWith(CONFIG.ANSWER_SUFFIX)) return;
 
     const sh = ss.getSheetByName(exam.sheetName);
-    const values = sh.getRange(2, 4, mahasiswaCount, 1).getValues();
-    const rowsKosong = values
-      .map((row, i) => row[0] === "" || row[0] === null ? i + 2 : null)
-      .filter(r => r !== null);
+    const struktur = strukturSheetNilai_(sh);
+    const kolom = struktur.sub.length
+      ? struktur.sub.map(s => ({ col: s.col, label: exam.label + PEMISAH_SUB + s.nama }))
+      : [{ col: 4, label: exam.label }];
 
-    if (rowsKosong.length > 0) {
-      hasil.push({ sheet: exam.label, rows: rowsKosong });
-    }
+    kolom.forEach(k => {
+      const rowsKosong = sh.getRange(2, k.col, mahasiswaCount, 1).getValues()
+        .map((row, i) => row[0] === "" || row[0] === null ? i + 2 : null)
+        .filter(r => r !== null);
+
+      if (rowsKosong.length > 0) {
+        hasil.push({ sheet: k.label, rows: rowsKosong });
+      }
+    });
   });
 
   return hasil;
@@ -1668,6 +1872,22 @@ function getScoreSheetNames(ss) {
     .filter(name => !name.endsWith(CONFIG.ANSWER_SUFFIX));
 }
 
+// Kolom yang bisa menjadi tujuan impor. Sheet bersubkomponen diwakili tiap subkomponennya
+// ("Tugas › Tugas 1"), karena kolom Nilainya berisi rumus.
+function getImporTargets_(ss) {
+  const hasil = [];
+  getScoreSheetNames(ss).forEach(nama => {
+    const s = strukturSheetNilai_(ss.getSheetByName(nama));
+    if (s.sub.length) s.sub.forEach(x => hasil.push({ label: nama + PEMISAH_SUB + x.nama, sheet: nama, col: x.col }));
+    else hasil.push({ label: nama, sheet: nama, col: s.nilaiCol });
+  });
+  return hasil;
+}
+
+function cariImporTarget_(ss, label) {
+  return getImporTargets_(ss).find(t => t.label === label) || null;
+}
+
 // Dipanggil dari DialogImpor saat dibuka
 function getImporInfo() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -1714,7 +1934,7 @@ function getImporInfo() {
     tebakNim,
     tebakNilai,
     jumlahBaris: values.length,
-    targets: getScoreSheetNames(ss)
+    targets: getImporTargets_(ss).map(t => t.label)
   };
 }
 
@@ -1779,9 +1999,10 @@ function analisaImpor(ss, opts) {
   // Tahap 3: bandingkan dengan isi sheet tujuan
   let akanDitimpa = 0;
   if (!opts.targetBaru && opts.target) {
-    const target = ss.getSheetByName(opts.target);
+    const t = cariImporTarget_(ss, opts.target);
+    const target = t && ss.getSheetByName(t.sheet);
     if (target && target.getLastRow() >= 2) {
-      const lama = target.getRange(2, target.getLastColumn(), mahasiswa.length, 1).getValues();
+      const lama = target.getRange(2, t.col, mahasiswa.length, 1).getValues();
       nilai.forEach((v, i) => {
         if (v !== undefined && lama[i][0] !== "" && lama[i][0] !== v) akanDitimpa++;
       });
@@ -1830,21 +2051,24 @@ function jalankanImpor(opts) {
 
   const mahasiswaCount = ss.getSheetByName(CONFIG.MAHASISWA_SHEET).getLastRow() - 1;
   let sheet;
+  let col;
 
   if (opts.targetBaru) {
     const nama = String(opts.namaBaru || "").trim();
     const err = validasiNamaSheetBaru(ss, nama);
     if (err) throw new Error(err);
     sheet = buatScoreSheetBaru(ss, nama, mahasiswaCount);
+    col = sheet.getLastColumn();
   } else {
-    if (!getScoreSheetNames(ss).includes(opts.target)) throw new Error("Pilih sheet nilai tujuan.");
-    sheet = ss.getSheetByName(opts.target);
+    const t = cariImporTarget_(ss, opts.target);
+    if (!t) throw new Error("Pilih sheet nilai tujuan.");
+    sheet = ss.getSheetByName(t.sheet);
+    col = t.col;
     if (sheet.getLastRow() - 1 < mahasiswaCount) {
-      throw new Error(`Sheet "${opts.target}" memiliki baris lebih sedikit dari jumlah mahasiswa.`);
+      throw new Error(`Sheet "${t.sheet}" memiliki baris lebih sedikit dari jumlah mahasiswa.`);
     }
   }
 
-  const col = sheet.getLastColumn();
   const range = sheet.getRange(2, col, mahasiswaCount, 1);
   const lama = range.getValues();
   const adaRumus = range.getFormulas().some(r => r[0] !== "");
@@ -1972,20 +2196,29 @@ function periksaData() {
           });
       }
     } else {
-      const range = sheet.getRange(2, lastCol, count, 1);
-      applyInvalidScoreRule(sheet, range);
+      // Sheet bersubkomponen: yang diperiksa isian tiap subkomponen, bukan kolom Nilai (rumus)
+      const struktur = strukturSheetNilai_(sheet);
+      const kolom = struktur.sub.length
+        ? struktur.sub.map(s => ({ col: s.col, judul: exam.sheetName + PEMISAH_SUB + s.nama }))
+        : [{ col: lastCol, judul: exam.sheetName }];
 
-      const bukanAngka = [];
-      const luarRentang = [];
-      const kosong = [];
-      range.getValues().forEach(([v], i) => {
-        if (v === "") kosong.push(i + 2);
-        else if (typeof v !== "number") bukanAngka.push(i + 2);
-        else if (v < 0 || v > 100) luarRentang.push(i + 2);
+      applyInvalidScoreRule(sheet, struktur.sub.length
+        ? sheet.getRange(2, KOLOM_SUB_PERTAMA, count, struktur.sub.length + 1)
+        : sheet.getRange(2, lastCol, count, 1));
+
+      kolom.forEach(k => {
+        const bukanAngka = [];
+        const luarRentang = [];
+        const kosong = [];
+        sheet.getRange(2, k.col, count, 1).getValues().forEach(([v], i) => {
+          if (v === "") kosong.push(i + 2);
+          else if (typeof v !== "number") bukanAngka.push(i + 2);
+          else if (v < 0 || v > 100) luarRentang.push(i + 2);
+        });
+        if (bukanAngka.length) masalah.push(`${k.judul}: nilai bukan angka di baris ${ringkasBaris(bukanAngka)}`);
+        if (luarRentang.length) masalah.push(`${k.judul}: nilai di luar 0–100 di baris ${ringkasBaris(luarRentang)}`);
+        if (kosong.length) masalah.push(`${k.judul}: ${kosong.length} nilai belum diisi (baris ${ringkasBaris(kosong, 5)})`);
       });
-      if (bukanAngka.length) masalah.push(`${exam.sheetName}: nilai bukan angka di baris ${ringkasBaris(bukanAngka)}`);
-      if (luarRentang.length) masalah.push(`${exam.sheetName}: nilai di luar 0–100 di baris ${ringkasBaris(luarRentang)}`);
-      if (kosong.length) masalah.push(`${exam.sheetName}: ${kosong.length} nilai belum diisi (baris ${ringkasBaris(kosong, 5)})`);
     }
   });
 
@@ -2053,7 +2286,10 @@ function salinKeKelasBaru(opts) {
     if (exam.sheetName.endsWith(CONFIG.ANSWER_SUFFIX)) {
       if (lastCol > 4) sheet.getRange(2, 4, lastRow - 1, lastCol - 4).clearContent();
     } else {
-      sheet.getRange(2, lastCol, lastRow - 1, 1).clearContent();
+      // Sheet bersubkomponen: kosongkan isian subkomponen, rumus Nilai dipertahankan
+      const sub = strukturSheetNilai_(sheet).sub.length;
+      if (sub) sheet.getRange(2, KOLOM_SUB_PERTAMA, lastRow - 1, sub).clearContent();
+      else sheet.getRange(2, lastCol, lastRow - 1, 1).clearContent();
     }
   });
 
@@ -2099,6 +2335,7 @@ const MENU_FN_ = {
   buatSheetMahasiswa, tambahMahasiswa, buatScoreSheet, buatTestSheet, showImporNilai,
   showHapusSheetUjian, showRenameSheetUjian, buatSummary, perbaruiRekap, exportPDF,
   resetRekap, resetSemua, periksaData, showSalinKelas, showPanduan, infoVersi,
+  tambahSubkomponen,
 };
 
 const RPC_FN_ = {
