@@ -63,58 +63,77 @@ function m14() { return menu(14); }
 function m15() { return menu(15); }
 function m16() { return menu(16); }
 
+// Susunan menu sebagai data. Skrip penghubung menyimpannya (lihat dataPembuka) agar menu
+// lengkap bisa langsung dipasang saat spreadsheet dibuka. onOpen sebagai simple trigger
+// berjalan dengan izin terbatas dan tidak selalu bisa memanggil library.
+// Bentuk: [judul, namaFungsi] = item, "-" = pemisah, [judul, [...]] = submenu.
+function menuSpec() {
+  const i = (judul, fn) => [judul, menuFn_(fn)];
+  return [
+    ["Mahasiswa", [
+      i("Buat daftar mahasiswa", "buatSheetMahasiswa"),
+      i("Tambah mahasiswa", "tambahMahasiswa"),
+    ]],
+    ["Komponen nilai", [
+      i("Buat sheet nilai", "buatScoreSheet"),
+      i("Buat ujian pilihan ganda", "buatTestSheet"),
+      i("Impor nilai dari Excel", "showImporNilai"),
+      "-",
+      i("Hapus komponen nilai", "showHapusSheetUjian"),
+      i("Ganti nama komponen nilai", "showRenameSheetUjian"),
+    ]],
+    ["Rekap", [
+      i("Buat rekap", "buatSummary"),
+      i("Perbarui rekap", "perbaruiRekap"),
+      i("Export PDF", "exportPDF"),
+    ]],
+    ["Reset", [
+      i("Hapus rekap", "resetRekap"),
+      i("Hapus semua sheet", "resetSemua"),
+    ]],
+    "-",
+    i("Periksa data", "periksaData"),
+    i("Salin struktur ke kelas baru", "showSalinKelas"),
+    "-",
+    i("Panduan", "showPanduan"),
+    "-",
+    i(VERSION, "infoVersi"),
+  ];
+}
+
+function isiMenu_(ui, menu, spec) {
+  spec.forEach(e => {
+    if (e === "-") menu.addSeparator();
+    else if (Array.isArray(e[1])) menu.addSubMenu(isiMenu_(ui, ui.createMenu(e[0]), e[1]));
+    else menu.addItem(e[0], e[1]);
+  });
+  return menu;
+}
+
+const PANDUAN_JUDUL = "Panduan Penggunaan";
+const PANDUAN_LEBAR = 300;
+
+/** Semua yang dibutuhkan skrip penghubung untuk memasang menu dan panduan tanpa library. */
+function dataPembuka() {
+  return {
+    versi: VERSION,
+    menu: menuSpec(),
+    panduan: HtmlService.createHtmlOutputFromFile("Panduan").getContent(),
+    panduanJudul: PANDUAN_JUDUL,
+    panduanLebar: PANDUAN_LEBAR,
+  };
+}
+
 function onOpen() {
   const ui = SpreadsheetApp.getUi();
-  const menu = ui.createMenu("Nilai");
-
-  menu.addSubMenu(
-    ui.createMenu("Mahasiswa")
-      .addItem("Buat daftar mahasiswa", menuFn_("buatSheetMahasiswa"))
-      .addItem("Tambah mahasiswa", menuFn_("tambahMahasiswa"))
-  );
-
-  menu.addSubMenu(
-    ui.createMenu("Komponen nilai")
-      .addItem("Buat sheet nilai", menuFn_("buatScoreSheet"))
-      .addItem("Buat ujian pilihan ganda", menuFn_("buatTestSheet"))
-      .addItem("Impor nilai dari Excel", menuFn_("showImporNilai"))
-      .addSeparator()
-      .addItem("Hapus komponen nilai", menuFn_("showHapusSheetUjian"))
-      .addItem("Ganti nama komponen nilai", menuFn_("showRenameSheetUjian"))
-  );
-
-  menu.addSubMenu(
-    ui.createMenu("Rekap")
-      .addItem("Buat rekap", menuFn_("buatSummary"))
-      .addItem("Perbarui rekap", menuFn_("perbaruiRekap"))
-      .addItem("Export PDF", menuFn_("exportPDF"))
-  );
-
-  menu.addSubMenu(
-    ui.createMenu("Reset")
-      .addItem("Hapus rekap", menuFn_("resetRekap"))
-      .addItem("Hapus semua sheet", menuFn_("resetSemua"))
-  );
-
-  menu.addSeparator();
-  menu.addItem("Periksa data", menuFn_("periksaData"));
-  menu.addItem("Salin struktur ke kelas baru", menuFn_("showSalinKelas"));
-
-  menu.addSeparator();
-  menu.addItem("Panduan", menuFn_("showPanduan"));
-
-  menu.addSeparator();
-  menu.addItem(VERSION, menuFn_("infoVersi"));
-
-  menu.addToUi();
-
+  isiMenu_(ui, ui.createMenu("Nilai"), menuSpec()).addToUi();
   showPanduan();
 }
 
 function showPanduan() {
   const html = HtmlService.createHtmlOutputFromFile("Panduan")
-    .setTitle("Panduan Penggunaan")
-    .setWidth(300);
+    .setTitle(PANDUAN_JUDUL)
+    .setWidth(PANDUAN_LEBAR);
   SpreadsheetApp.getUi().showSidebar(html);
 }
 

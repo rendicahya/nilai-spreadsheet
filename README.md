@@ -36,13 +36,15 @@ Seluruh fitur berjalan dari **library** Apps Script bernama **NilaiLib**. Setiap
    - Google Drive, untuk Export PDF dan Salin struktur ke kelas baru;
    - koneksi ke layanan luar, untuk Export PDF.
 
-Bila menu yang muncul hanya berisi **Muat menu**, berarti izin belum diberikan. Klik item itu, setujui izinnya, lalu muat ulang *spreadsheet*.
+Pada pembukaan pertama, menu **Nilai** hanya berisi **Muat menu**. Klik item itu dan setujui izinnya. Menu lengkap dan panduan langsung muncul, dan sejak itu menu lengkap tampil setiap kali *spreadsheet* dibuka.
+
+Alasannya: `onOpen` berjalan sebagai *simple trigger* dengan izin terbatas, sehingga tidak bisa memanggil *library*. Skrip penghubung menyimpan susunan menu dan isi panduan di *Document Properties* setiap kali *library* berhasil dipanggil (saat **Muat menu** atau menu apa pun diklik), lalu memakai simpanan itu saat *spreadsheet* dibuka. Akibatnya, menu baru dari pembaruan *library* baru tampil setelah satu kali klik menu, lalu F5.
 
 Data di *spreadsheet* lama tidak berubah saat skripnya diganti, karena struktur *sheet*-nya tetap sama.
 
 ### Memperbarui ke versi terbaru
 
-Tidak ada yang perlu dilakukan. Skrip penghubung memakai *library* dalam mode pengembangan (*head deployment*), sehingga selalu menjalankan kode terbaru. Muat ulang *spreadsheet* (F5) agar perubahan menu terlihat. Versi yang sedang berjalan tampil di baris paling bawah menu **Nilai**.
+Tidak ada yang perlu dilakukan. Skrip penghubung memakai *library* dalam mode pengembangan (*head deployment*), sehingga selalu menjalankan kode terbaru. Perubahan fitur langsung berlaku. Perubahan susunan menu terlihat setelah satu kali klik menu apa pun, lalu F5. Versi yang sedang berjalan tampil di baris paling bawah menu **Nilai**.
 
 Salinan dari *Salin struktur ke kelas baru* ikut membawa skrip penghubung, jadi juga selalu memakai versi terbaru.
 
