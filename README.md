@@ -22,51 +22,49 @@ Google Apps Script untuk mengelola nilai mahasiswa di Google Sheets. Semua fitur
 
 ## Pemasangan
 
-1. Buat Google Sheets baru, lalu buka **Ekstensi → Apps Script**.
-2. Salin isi `Code.gs` ke *file* `Code.gs` di editor (ganti seluruh isinya).
-3. Buat *file* HTML (**+ → HTML**) dengan nama persis berikut, lalu salin isinya dari repo ini (tanpa akhiran `.html`, editor menambahkannya sendiri):
+Seluruh fitur berjalan dari **library** Apps Script bernama **NilaiLib**. Setiap *spreadsheet* hanya berisi skrip penghubung kecil (folder `pemasang/`) yang tidak perlu diubah lagi. Karena itu, pembaruan di *library* langsung berlaku di semua *spreadsheet*.
 
-   | Nama *file* di editor | Isi dari |
-   |---|---|
-   | `Panduan` | `Panduan.html` |
-   | `DialogRekap` | `DialogRekap.html` |
-   | `DialogImpor` | `DialogImpor.html` |
-   | `DialogSalin` | `DialogSalin.html` |
-   | `Dialoghapus` | `Dialoghapus.html` |
-   | `Dialogrename` | `Dialogrename.html` |
-
-4. Buka **Setelan proyek** (ikon roda gigi), centang **Tampilkan file manifes "appsscript.json" di editor**, lalu ganti isi `appsscript.json` dengan isi `appsscript.json` dari repo ini.
-5. Simpan, lalu muat ulang *spreadsheet*. Menu **Nilai** muncul di bilah menu.
-6. Saat pertama menjalankan menu, Google meminta izin. Izin yang diminta:
+1. Buka Google Sheets (baru atau yang sudah ada), lalu buka **Ekstensi → Apps Script**.
+2. Buka **Setelan proyek** (ikon roda gigi), lalu centang **Tampilkan file manifes "appsscript.json" di editor**.
+3. Kembali ke **Editor**:
+   - Ganti seluruh isi `appsscript.json` dengan isi [`pemasang/appsscript.json`](pemasang/appsscript.json).
+   - Ganti seluruh isi `Code.gs` dengan isi [`pemasang/Code.gs`](pemasang/Code.gs).
+   - Bila ada *file* lain dari pemasangan lama (`Panduan`, `DialogRekap`, `DialogImpor`, `DialogSalin`, `Dialoghapus`, `Dialogrename`, atau `.gs` lain), hapus semuanya.
+4. Simpan, lalu muat ulang *spreadsheet*. Menu **Nilai** muncul di bilah menu.
+5. Saat pertama menjalankan menu, Google meminta izin. Izin yang diminta:
    - akses ke *spreadsheet* ini;
    - Google Drive, untuk Export PDF dan Salin struktur ke kelas baru;
-   - koneksi ke layanan luar, untuk Export PDF dan mengunduh pembaruan dari GitHub;
-   - mengelola proyek Apps Script, untuk menimpa *script* saat pembaruan.
+   - koneksi ke layanan luar, untuk Export PDF.
+
+Bila menu yang muncul hanya berisi **Muat menu**, berarti izin belum diberikan. Klik item itu, setujui izinnya, lalu muat ulang *spreadsheet*.
+
+Data di *spreadsheet* lama tidak berubah saat skripnya diganti, karena struktur *sheet*-nya tetap sama.
 
 ### Memperbarui ke versi terbaru
 
-Setelah pemasangan, versi baru tidak perlu disalin manual lagi:
+Tidak ada yang perlu dilakukan. Skrip penghubung memakai *library* dalam mode pengembangan (*head deployment*), sehingga selalu menjalankan kode terbaru. Muat ulang *spreadsheet* (F5) agar perubahan menu terlihat. Versi yang sedang berjalan tampil di baris paling bawah menu **Nilai**.
 
-1. Sekali saja: buka https://script.google.com/home/usersettings dan aktifkan **Google Apps Script API**.
-2. Jalankan *Nilai → Perbarui skrip dari GitHub*. Dialog menampilkan versi terbaru di repo, lalu meminta konfirmasi.
-3. Muat ulang *spreadsheet* (F5).
+Salinan dari *Salin struktur ke kelas baru* ikut membawa skrip penghubung, jadi juga selalu memakai versi terbaru.
 
-Yang terjadi saat pembaruan:
+### Dipakai orang lain
 
-- Semua *file* `.gs`, `.html`, dan `appsscript.json` di proyek diganti dengan versi terbaru dari repo. Zona waktu proyek tetap dipertahankan.
-- *File* di editor yang tidak ada di repo **dihapus**. Namanya ditampilkan dulu di dialog konfirmasi.
-- Data di *spreadsheet* tidak tersentuh.
+Google hanya mengizinkan pengguna dengan **akses edit ke proyek library** memakai mode pengembangan. Bila *spreadsheet* dibagikan ke rekan yang juga perlu menjalankan menu **Nilai**, bagikan juga proyek *library* NilaiLib kepada mereka sebagai **Editor**, di [script.google.com](https://script.google.com) → NilaiLib → **Bagikan**.
 
-**Bila muncul galat "Apps Script API has not been used in project …"**, buka tautan di pesan galat itu, klik **Enable**, tunggu beberapa menit, lalu coba lagi. Bila halaman itu tidak bisa dibuka (proyek bawaan Apps Script tersembunyi), pindahkan skrip ke proyek Google Cloud sendiri:
+### Untuk pengembang: mengunggah ke library
 
-1. Di https://console.cloud.google.com buat proyek baru. Satu proyek cukup untuk semua *spreadsheet*.
-2. **APIs & Services → Library**, cari **Apps Script API**, klik **Enable**.
-3. **Google Auth Platform / OAuth consent screen**: isi nama aplikasi dan email. Pilih **Internal** bila memakai akun institusi.
-4. Salin **Project number** dari halaman Dashboard proyek.
-5. Di editor Apps Script: **Setelan proyek → Proyek Google Cloud Platform (GCP) → Ubah proyek**, tempel nomor tadi.
-6. Jalankan lagi menu pembaruan dan setujui izinnya.
+*Library* dikelola dengan [clasp](https://github.com/google/clasp) dari akar repo ini. `.clasp.json` berisi ID proyeknya, dan `.claspignore` membatasi *file* yang diunggah ke `Code.gs`, `*.html`, dan `appsscript.json`.
 
-Pembaruan berlaku per *spreadsheet*. Salinan dari *Salin struktur ke kelas baru* diperbarui sendiri-sendiri lewat menu yang sama.
+```
+npm install -g @google/clasp
+clasp login          # sekali; aktifkan dulu Apps Script API di https://script.google.com/home/usersettings
+clasp push --force   # unggah ke library; langsung berlaku di semua spreadsheet
+```
+
+Aturan saat menambah fitur:
+
+- Fungsi untuk menu didaftarkan di `MENU_SLOT` dan `MENU_FN_` dengan nomor slot baru (maksimal 40). Nomor lama tidak boleh diubah atau dipakai ulang.
+- Fungsi yang dipanggil dari dialog HTML didaftarkan di `RPC_FN_` dan dipanggil dengan `google.script.run.rpc('namaFungsi', [argumen])`.
+- Izin (`oauthScopes`) baru juga harus ditambahkan ke `pemasang/appsscript.json`, dan berarti setiap *spreadsheet* perlu memperbarui manifesnya.
 
 ## Alur penggunaan
 
@@ -96,7 +94,7 @@ Panduan yang sama, lengkap dengan status bobot saat ini, bisa dibuka dari *Nilai
 | **Periksa data** | Mencari data yang kosong, ganda, atau tidak valid |
 | **Salin struktur ke kelas baru** | Membuat salinan kosong untuk kelas lain |
 | **Panduan** | Panduan penggunaan dan status |
-| **Perbarui skrip dari GitHub** | Mengambil versi terbaru *script* dari repo ini |
+| `v<yy>.<mm>.<dd>` | Versi *library* yang sedang berjalan |
 
 ## Fitur
 
@@ -214,14 +212,17 @@ Batas nilai huruf bawaan (`CONFIG.GRADE_DATA`) disalin ke *sheet* **Nilai** saat
 ## Struktur repo
 
 ```
-Code.gs             Seluruh logika: menu, pembuatan sheet, impor, rekap, periksa data, salin kelas, pembaruan
-appsscript.json     Manifes proyek (runtime V8 dan daftar izin)
+Code.gs             Library NilaiLib: menu, pembuatan sheet, impor, rekap, periksa data, salin kelas
+appsscript.json     Manifes library (runtime V8 dan daftar izin)
 Panduan.html        Panduan di dalam spreadsheet (Nilai → Panduan)
 DialogRekap.html    Dialog pilih dan urutkan komponen rekap
 DialogImpor.html    Dialog impor nilai dari Excel
 DialogSalin.html    Dialog salin struktur ke kelas baru
 Dialoghapus.html    Dialog hapus komponen nilai
 Dialogrename.html   Dialog ganti nama komponen nilai
+pemasang/Code.gs     Skrip penghubung yang dipasang di setiap spreadsheet
+pemasang/appsscript.json  Manifes skrip penghubung (dependensi library dan izin)
+.clasp.json         ID proyek library untuk clasp
 ```
 
 ## Lisensi

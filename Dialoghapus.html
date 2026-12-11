@@ -77,7 +77,7 @@
           select.appendChild(opt);
         });
       })
-      .getExamSheetNames();
+      .rpc('getExamSheetNames', []);
 
     function konfirmasi() {
       const nama = document.getElementById('sheetSelect').value;
@@ -95,7 +95,7 @@
           msg.style.display = 'block';
           document.getElementById('btnHapus').disabled = false;
         })
-        .hapusSheetUjian(nama);
+        .rpc('hapusSheetUjian', [nama]);
     }
   </script>
 </body>

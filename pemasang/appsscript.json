@@ -1,0 +1,21 @@
+{
+  "timeZone": "Asia/Jakarta",
+  "dependencies": {
+    "libraries": [
+      {
+        "userSymbol": "NilaiLib",
+        "libraryId": "1OY2sGd8uakFvQHZ7z9DQ9Im6nNreMJdqaZLOouS56Sn8fS8Zdno_zony",
+        "version": "1",
+        "developmentMode": true
+      }
+    ]
+  },
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/script.container.ui",
+    "https://www.googleapis.com/auth/script.external_request"
+  ]
+}

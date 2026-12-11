@@ -217,7 +217,7 @@
           el('preview').innerHTML = '';
           tampilkanError(err.message);
         })
-        .previewImpor(o);
+        .rpc('previewImpor', [o]);
     }
 
     function daftar(judul, items, fmt, kelas) {
@@ -278,7 +278,7 @@
           el('btnOk').textContent = 'Impor';
           perbaruiTombol();
         })
-        .jalankanImpor(opsi());
+        .rpc('jalankanImpor', [opsi()]);
     }
 
     function tampilkanHasil(r) {
@@ -301,7 +301,7 @@
       el('btnHapusNanti').disabled = true;
       google.script.run
         .withSuccessHandler(function() { google.script.host.close(); })
-        .hapusSheetImpor();
+        .rpc('hapusSheetImpor', []);
     }
 
     google.script.run
@@ -344,7 +344,7 @@
         el('preview').innerHTML = '';
         tampilkanError(err.message);
       })
-      .getImporInfo();
+      .rpc('getImporInfo', []);
   </script>
 </body>
 </html>

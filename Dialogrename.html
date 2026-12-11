@@ -85,7 +85,7 @@
           select.appendChild(opt);
         });
       })
-      .getExamSheetNames();
+      .rpc('getExamSheetNames', []);
 
     function simpan() {
       const namaLama = document.getElementById('sheetSelect').value;
@@ -117,7 +117,7 @@
           errorMsg.style.display = 'block';
           document.getElementById('btnSimpan').disabled = false;
         })
-        .renameSheetUjian(namaLama, namaBaru);
+        .rpc('renameSheetUjian', [namaLama, namaBaru]);
     }
 
     document.getElementById('namaBaru').addEventListener('keydown', function(e) {

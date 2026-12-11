@@ -150,7 +150,7 @@
         });
         perbaruiTombol();
       })
-      .getRekapCandidates();
+      .rpc('getRekapCandidates', []);
 
     function pindah(row, arah) {
       const list = document.getElementById('list');
@@ -204,7 +204,7 @@
           document.getElementById('btnOk').textContent = 'Buat rekap';
           perbaruiTombol();
         })
-        .buatSummaryDariPilihan({ urutan: urutan(), terpilih: nama });
+        .rpc('buatSummaryDariPilihan', [{ urutan: urutan(), terpilih: nama }]);
     }
   </script>
 </body>

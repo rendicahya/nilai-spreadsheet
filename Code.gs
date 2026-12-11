@@ -1,46 +1,110 @@
+// ===================== Library & penghubung =====================
+// Proyek ini dipakai sebagai library Apps Script (identifier: NilaiLib). Setiap spreadsheet
+// hanya berisi skrip penghubung (folder pemasang/) yang meneruskan semua panggilan ke sini,
+// sehingga perubahan di library langsung berlaku di semua spreadsheet.
+//
+// Menu spreadsheet harus memanggil fungsi global milik skrip penghubung, jadi penghubung
+// menyediakan slot tetap m1..m40 yang memanggil NilaiLib.menu(n). Nomor slot di bawah
+// TIDAK BOLEH diubah atau dipakai ulang; fitur baru memakai nomor berikutnya (maks. 40)
+// dan menambahkan fungsi m<n> di bawah.
+const MENU_SLOT = {
+  buatSheetMahasiswa: 1,
+  tambahMahasiswa: 2,
+  buatScoreSheet: 3,
+  buatTestSheet: 4,
+  showImporNilai: 5,
+  showHapusSheetUjian: 6,
+  showRenameSheetUjian: 7,
+  buatSummary: 8,
+  perbaruiRekap: 9,
+  exportPDF: 10,
+  resetRekap: 11,
+  resetSemua: 12,
+  periksaData: 13,
+  showSalinKelas: 14,
+  showPanduan: 15,
+  infoVersi: 16,
+};
+
+function menuFn_(nama) {
+  if (!MENU_SLOT[nama]) throw new Error(`Fungsi menu tanpa slot: ${nama}`);
+  return `m${MENU_SLOT[nama]}`;
+}
+
+/** Dipanggil slot menu m<n> di skrip penghubung. */
+function menu(slot) {
+  const nama = Object.keys(MENU_SLOT).find(k => MENU_SLOT[k] === slot);
+  if (!nama) throw new Error(`Menu ${slot} tidak dikenal. Muat ulang halaman (F5).`);
+  return MENU_FN_[nama]();
+}
+
+/** Dipanggil google.script.run.rpc(nama, args) dari dialog, lewat skrip penghubung. */
+function rpc(nama, args) {
+  if (!Object.prototype.hasOwnProperty.call(RPC_FN_, nama)) throw new Error(`Fungsi tidak dikenal: ${nama}`);
+  return RPC_FN_[nama].apply(null, args || []);
+}
+
+// Slot yang sama juga didefinisikan di sini, agar Code.gs tetap berfungsi bila disalin
+// langsung ke spreadsheet tanpa library (mis. lewat menu pembaruan versi lama).
+function m1() { return menu(1); }
+function m2() { return menu(2); }
+function m3() { return menu(3); }
+function m4() { return menu(4); }
+function m5() { return menu(5); }
+function m6() { return menu(6); }
+function m7() { return menu(7); }
+function m8() { return menu(8); }
+function m9() { return menu(9); }
+function m10() { return menu(10); }
+function m11() { return menu(11); }
+function m12() { return menu(12); }
+function m13() { return menu(13); }
+function m14() { return menu(14); }
+function m15() { return menu(15); }
+function m16() { return menu(16); }
+
 function onOpen() {
   const ui = SpreadsheetApp.getUi();
   const menu = ui.createMenu("Nilai");
 
   menu.addSubMenu(
     ui.createMenu("Mahasiswa")
-      .addItem("Buat daftar mahasiswa", "buatSheetMahasiswa")
-      .addItem("Tambah mahasiswa", "tambahMahasiswa")
+      .addItem("Buat daftar mahasiswa", menuFn_("buatSheetMahasiswa"))
+      .addItem("Tambah mahasiswa", menuFn_("tambahMahasiswa"))
   );
 
   menu.addSubMenu(
     ui.createMenu("Komponen nilai")
-      .addItem("Buat sheet nilai", "buatScoreSheet")
-      .addItem("Buat ujian pilihan ganda", "buatTestSheet")
-      .addItem("Impor nilai dari Excel", "showImporNilai")
+      .addItem("Buat sheet nilai", menuFn_("buatScoreSheet"))
+      .addItem("Buat ujian pilihan ganda", menuFn_("buatTestSheet"))
+      .addItem("Impor nilai dari Excel", menuFn_("showImporNilai"))
       .addSeparator()
-      .addItem("Hapus komponen nilai", "showHapusSheetUjian")
-      .addItem("Ganti nama komponen nilai", "showRenameSheetUjian")
+      .addItem("Hapus komponen nilai", menuFn_("showHapusSheetUjian"))
+      .addItem("Ganti nama komponen nilai", menuFn_("showRenameSheetUjian"))
   );
 
   menu.addSubMenu(
     ui.createMenu("Rekap")
-      .addItem("Buat rekap", "buatSummary")
-      .addItem("Perbarui rekap", "perbaruiRekap")
-      .addItem("Export PDF", "exportPDF")
+      .addItem("Buat rekap", menuFn_("buatSummary"))
+      .addItem("Perbarui rekap", menuFn_("perbaruiRekap"))
+      .addItem("Export PDF", menuFn_("exportPDF"))
   );
 
   menu.addSubMenu(
     ui.createMenu("Reset")
-      .addItem("Hapus rekap", "resetRekap")
-      .addItem("Hapus semua sheet", "resetSemua")
+      .addItem("Hapus rekap", menuFn_("resetRekap"))
+      .addItem("Hapus semua sheet", menuFn_("resetSemua"))
   );
 
   menu.addSeparator();
-  menu.addItem("Periksa data", "periksaData");
-  menu.addItem("Salin struktur ke kelas baru", "showSalinKelas");
+  menu.addItem("Periksa data", menuFn_("periksaData"));
+  menu.addItem("Salin struktur ke kelas baru", menuFn_("showSalinKelas"));
 
   menu.addSeparator();
-  menu.addItem("Panduan", "showPanduan");
-  menu.addItem("Perbarui skrip dari GitHub", "perbaruiDariGithub");
+  menu.addItem("Panduan", menuFn_("showPanduan"));
 
   menu.addSeparator();
-  menu.addItem(VERSION, "infoVersi");
+  menu.addItem(VERSION, menuFn_("infoVersi"));
 
   menu.addToUi();
 
@@ -1994,185 +2058,31 @@ function salinKeKelasBaru(opts) {
   return { nama, url: baru.getUrl() };
 }
 
-// ===================== Perbarui skrip dari GitHub =====================
+// ===================== Versi & tabel dispatch =====================
 
-// Diisi otomatis saat commit (tanggal commit, format v<yy>.<mm>.<dd>).
-const VERSION = "v26.12.10";
+// Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
+const VERSION = "v26.12.11";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();
-  ui.alert("Versi", `Versi skrip: ${VERSION}\n\nGunakan "Perbarui skrip dari GitHub" untuk memeriksa versi terbaru.`, ui.ButtonSet.OK);
-}
-
-const UPDATE_REPO ={ owner: "rendicahya", repo: "nilai-spreadsheet", branch: "main" };
-
-function ambilJson_(url, headers) {
-  const res = UrlFetchApp.fetch(url, { headers: headers || {}, muteHttpExceptions: true });
-  const code = res.getResponseCode();
-  if (code !== 200) {
-    const err = new Error(`HTTP ${code} dari ${url}\n${res.getContentText().slice(0, 500)}`);
-    err.httpCode = code;
-    err.body = res.getContentText();
-    throw err;
-  }
-  return JSON.parse(res.getContentText());
-}
-
-function jenisFileApps_(path) {
-  if (path === "appsscript.json") return { name: "appsscript", type: "JSON" };
-  if (path.endsWith(".gs")) return { name: path.slice(0, -3), type: "SERVER_JS" };
-  if (path.endsWith(".html")) return { name: path.slice(0, -5), type: "HTML" };
-  return null;
-}
-
-function ambilFileDariGithub_() {
-  const { owner, repo, branch } = UPDATE_REPO;
-  // Unduh ZIP repo dari codeload.github.com. api.github.com tidak dipakai karena batas
-  // 60 permintaan/jam per IP cepat habis (IP UrlFetch dipakai bersama skrip lain).
-  const url = `https://codeload.github.com/${owner}/${repo}/zip/refs/heads/${branch}?t=${Date.now()}`;
-  const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
-  if (res.getResponseCode() !== 200) {
-    throw new Error(`HTTP ${res.getResponseCode()} dari ${url}\n${res.getContentText().slice(0, 300)}`);
-  }
-
-  const blob = res.getBlob().setContentType("application/zip");
-  const files = Utilities.unzip(blob)
-    .map(b => ({ path: b.getName(), blob: b }))
-    // Hanya file di akar repo: "<repo>-<branch>/Code.gs"
-    .map(e => ({ bagian: e.path.split("/").filter(Boolean), blob: e.blob }))
-    .filter(e => e.bagian.length >= 1 && e.bagian.length <= 2)
-    .map(e => ({ nama: e.bagian[e.bagian.length - 1], blob: e.blob }))
-    .filter(e => jenisFileApps_(e.nama))
-    .map(e => Object.assign({ source: e.blob.getDataAsString("UTF-8") }, jenisFileApps_(e.nama)))
-    .sort((a, b) => a.name.localeCompare(b.name));
-
-  if (!files.some(f => f.type === "SERVER_JS")) throw new Error("Tidak ada file .gs di repo.");
-
-  const code = files.find(f => f.type === "SERVER_JS" && /const VERSION = "/.test(f.source));
-  const versi = code ? code.source.match(/const VERSION = "([^"]*)"/)[1] : "(tanpa versi)";
-
-  return { versi, files };
-}
-
-function scriptApiUrl_() {
-  return `https://script.googleapis.com/v1/projects/${ScriptApp.getScriptId()}/content`;
-}
-
-function pesanErrorScriptApi_(e) {
-  const body = String(e.body || e.message || "");
-  const proyek = body.match(/has not been used in project (\d+)/);
-  if (proyek) {
-    return `Apps Script API belum aktif di proyek Google Cloud skrip ini (${proyek[1]}).\n\n`
-      + `Buka https://console.developers.google.com/apis/api/script.googleapis.com/overview?project=${proyek[1]}, `
-      + "klik Enable, tunggu beberapa menit, lalu coba lagi. Lihat README bagian \"Memperbarui ke versi terbaru\" "
-      + "bila halaman itu tidak bisa dibuka.";
-  }
-  if (body.includes("has not enabled the Apps Script API") || body.includes("usersettings")) {
-    return "Apps Script API belum diaktifkan untuk akun Anda.\n\n"
-      + "Buka https://script.google.com/home/usersettings, aktifkan \"Google Apps Script API\", "
-      + "tunggu beberapa menit, lalu coba lagi.";
-  }
-  if (e.httpCode === 403 && body.includes("insufficient")) {
-    return "Izin akses belum lengkap. Pastikan file appsscript.json berisi scope "
-      + "https://www.googleapis.com/auth/script.projects (lihat README), lalu jalankan lagi dan setujui izinnya.";
-  }
-  return e.message;
-}
-
-function perbaruiDariGithub() {
-  const ui = SpreadsheetApp.getUi();
-
-  let rilis;
-  try {
-    rilis = ambilFileDariGithub_();
-  } catch (e) {
-    ui.alert("Perbarui Skrip", `Gagal mengambil data dari GitHub:\n\n${e.message}`, ui.ButtonSet.OK);
-    return;
-  }
-
-  const token = ScriptApp.getOAuthToken();
-  const auth = { Authorization: `Bearer ${token}` };
-
-  let sekarang;
-  try {
-    sekarang = ambilJson_(scriptApiUrl_(), auth);
-  } catch (e) {
-    ui.alert("Perbarui Skrip", pesanErrorScriptApi_(e), ui.ButtonSet.OK);
-    return;
-  }
-
-  // Bandingkan isi file (selain manifest) dengan yang terpasang.
-  const norm = s => String(s || "").replace(/\r\n/g, "\n").trim();
-  const lamaPerNama = {};
-  (sekarang.files || []).forEach(f => { lamaPerNama[f.name] = f; });
-  const kodeBaru = rilis.files.filter(f => f.name !== "appsscript");
-  const sama = kodeBaru.length === (sekarang.files || []).filter(f => f.name !== "appsscript").length
-    && kodeBaru.every(f => lamaPerNama[f.name] && norm(lamaPerNama[f.name].source) === norm(f.source));
-  if (sama) {
-    const lagi = ui.alert(
-      "Perbarui Skrip",
-      `Skrip sudah versi terbaru (${rilis.versi}).\n\nPasang ulang tetap?`,
-      ui.ButtonSet.YES_NO
-    );
-    if (lagi !== ui.Button.YES) return;
-  }
-
-  const namaBaru = new Set(rilis.files.map(f => f.name));
-  const dihapus = (sekarang.files || [])
-    .filter(f => f.name !== "appsscript" && !namaBaru.has(f.name))
-    .map(f => f.name);
-
-  // Manifest: pakai dari repo bila ada, tapi pertahankan zona waktu proyek ini.
-  const manifestLama = (sekarang.files || []).find(f => f.name === "appsscript");
-  let manifest = rilis.files.find(f => f.name === "appsscript");
-  if (manifest && manifestLama) {
-    try {
-      const m = JSON.parse(manifest.source);
-      const lama = JSON.parse(manifestLama.source);
-      if (lama.timeZone) m.timeZone = lama.timeZone;
-      manifest = { name: "appsscript", type: "JSON", source: JSON.stringify(m, null, 2) };
-    } catch (_) { /* pakai apa adanya */ }
-  }
-  manifest = manifest || manifestLama;
-  if (!manifest) {
-    ui.alert("Perbarui Skrip", "Manifest appsscript.json tidak ditemukan.", ui.ButtonSet.OK);
-    return;
-  }
-
-  const daftar = rilis.files.filter(f => f.name !== "appsscript").map(f => f.name).join(", ");
-  let teks = `Versi terbaru di GitHub: ${rilis.versi}\n\n`
-    + `File yang akan ditimpa: ${daftar}.`;
-  if (dihapus.length) {
-    teks += `\n\nFile berikut tidak ada di repo dan akan DIHAPUS dari proyek: ${dihapus.join(", ")}.`;
-  }
-  teks += "\n\nData di spreadsheet tidak berubah. Lanjutkan?";
-  if (ui.alert("Perbarui Skrip", teks, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
-
-  const payload = {
-    files: rilis.files
-      .filter(f => f.name !== "appsscript")
-      .concat([manifest])
-      .map(f => ({ name: f.name, type: f.type, source: f.source }))
-  };
-
-  const res = UrlFetchApp.fetch(scriptApiUrl_(), {
-    method: "put",
-    contentType: "application/json",
-    headers: auth,
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
-  });
-  if (res.getResponseCode() !== 200) {
-    const err = new Error(`HTTP ${res.getResponseCode()}\n${res.getContentText().slice(0, 500)}`);
-    err.httpCode = res.getResponseCode();
-    err.body = res.getContentText();
-    ui.alert("Perbarui Skrip", `Gagal memperbarui:\n\n${pesanErrorScriptApi_(err)}`, ui.ButtonSet.OK);
-    return;
-  }
-
   ui.alert(
-    "Perbarui Skrip",
-    `Berhasil diperbarui ke ${rilis.versi}.\n\nMuat ulang halaman spreadsheet (F5) agar menu dan fitur baru aktif.`,
+    "Versi",
+    `Versi skrip: ${VERSION}\n\nSkrip dijalankan dari library, jadi selalu memakai versi terbaru. `
+      + "Muat ulang halaman (F5) bila menu belum berubah.",
     ui.ButtonSet.OK
   );
 }
+
+// Diisi di sini (bukan di atas) agar semua fungsi sudah terdefinisi saat objek dibuat.
+const MENU_FN_ = {
+  buatSheetMahasiswa, tambahMahasiswa, buatScoreSheet, buatTestSheet, showImporNilai,
+  showHapusSheetUjian, showRenameSheetUjian, buatSummary, perbaruiRekap, exportPDF,
+  resetRekap, resetSemua, periksaData, showSalinKelas, showPanduan, infoVersi,
+};
+
+const RPC_FN_ = {
+  getStatus, getExamSheetNames, hapusSheetUjian, renameSheetUjian,
+  getRekapCandidates, buatSummaryDariPilihan,
+  getImporInfo, previewImpor, jalankanImpor, hapusSheetImpor,
+  getSalinInfo, salinKeKelasBaru,
+};

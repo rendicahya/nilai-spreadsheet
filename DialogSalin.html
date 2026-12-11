@@ -103,7 +103,7 @@
         if (!info.adaKunci) el('labelKunci').style.display = 'none';
         el('btnOk').disabled = false;
       })
-      .getSalinInfo();
+      .rpc('getSalinInfo', []);
 
     function salin() {
       var msg = el('errorMsg');
@@ -124,12 +124,12 @@
           el('btnOk').disabled = false;
           el('btnOk').textContent = 'Salin';
         })
-        .salinKeKelasBaru({
+        .rpc('salinKeKelasBaru', [{
           nama: el('nama').value,
           jumlahMahasiswa: Number(el('jumlah').value),
           pertahankanMahasiswa: el('pertahankanMahasiswa').checked,
           pertahankanKunci: el('pertahankanKunci').checked
-        });
+        }]);
     }
   </script>
 </body>

@@ -397,7 +397,7 @@
           bobotEl.innerHTML = '<span class="badge badge-warn">' + status.totalBobot + ' ✗</span>';
         }
       })
-      .getStatus();
+      .rpc('getStatus', []);
   </script>
 
 </body>
