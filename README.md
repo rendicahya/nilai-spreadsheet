@@ -36,7 +36,7 @@ Seluruh fitur berjalan dari **library** Apps Script bernama **NilaiLib**. Setiap
    - Google Drive, untuk Export PDF dan Salin struktur ke kelas baru;
    - koneksi ke layanan luar, untuk Export PDF.
 
-Pada pembukaan pertama, menu **Nilai** hanya berisi **Muat menu**. Klik item itu dan setujui izinnya. Menu lengkap dan panduan langsung muncul, dan sejak itu menu lengkap tampil setiap kali *spreadsheet* dibuka.
+Pada pembukaan pertama, menu **Nilai** hanya berisi **Muat menu**. Klik item itu dan setujui izinnya. Menu lengkap langsung muncul, dan sejak itu menu lengkap beserta panduan tampil setiap kali *spreadsheet* dibuka.
 
 Alasannya: `onOpen` berjalan sebagai *simple trigger* dengan izin terbatas, sehingga tidak bisa memanggil *library*. Skrip penghubung menyimpan susunan menu dan isi panduan di *Document Properties* setiap kali *library* berhasil dipanggil (saat **Muat menu** atau menu apa pun diklik), lalu memakai simpanan itu saat *spreadsheet* dibuka. Akibatnya, menu baru dari pembaruan *library* baru tampil setelah satu kali klik menu, lalu F5.
 

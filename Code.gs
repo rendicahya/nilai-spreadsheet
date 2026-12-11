@@ -124,10 +124,12 @@ function dataPembuka() {
   };
 }
 
-function onOpen() {
+// Panduan hanya dibuka saat spreadsheet dibuka (ada event e), bukan saat "Muat menu"
+// di skrip penghubung, yang memanggil onOpen() tanpa argumen.
+function onOpen(e) {
   const ui = SpreadsheetApp.getUi();
   isiMenu_(ui, ui.createMenu("Nilai"), menuSpec()).addToUi();
-  showPanduan();
+  if (e) showPanduan();
 }
 
 function showPanduan() {
