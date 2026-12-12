@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      color: #202124;
+      padding: 16px 20px;
+    }
+    label.judul { display: block; font-weight: bold; margin-bottom: 6px; }
+    select {
+      width: 100%;
+      padding: 5px 8px;
+      font-size: 13px;
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+      margin-bottom: 6px;
+    }
+    .status { font-size: 12px; color: #5f6368; margin-bottom: 14px; min-height: 16px; }
+    .status.ada { color: #1E8C45; }
+    .pilihan { margin-bottom: 14px; }
+    .radio { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; cursor: pointer; }
+    .radio small { display: block; color: #5f6368; font-size: 12px; }
+    .hint {
+      background: #f8f9fa;
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #5f6368;
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .actions .kiri { margin-right: auto; }
+    button { padding: 6px 16px; font-size: 13px; border-radius: 4px; border: none; cursor: pointer; }
+    .btn-cancel { background: #f1f3f4; color: #202124; }
+    .btn-ok { background: #1a73e8; color: white; }
+    .btn-danger { background: #fce8e6; color: #d93025; }
+    .btn-danger.yakin { background: #d93025; color: white; }
+    button:disabled { background: #f1f3f4; color: #aaa; cursor: default; }
+    .error { color: #d93025; font-size: 12px; margin-bottom: 10px; display: none; }
+    .ok { color: #1E8C45; margin-bottom: 14px; display: none; }
+  </style>
+</head>
+<body>
+  <label class="judul" for="komponen">Komponen nilai</label>
+  <select id="komponen"></select>
+  <div class="status" id="status">Memuat…</div>
+
+  <div class="pilihan">
+    <label class="judul">Nilai akhir bila ada nilai remedial</label>
+    <label class="radio"><input type="radio" name="mode" value="terbaik" checked>
+      <span>Nilai terbaik<small>Nilai tertinggi antara nilai awal dan nilai remedial</small></span></label>
+    <label class="radio"><input type="radio" name="mode" value="rata">
+      <span>Rata-rata<small>(nilai awal + nilai remedial) / 2</small></span></label>
+  </div>
+
+  <div class="hint">
+    Kolom <b>Remedial</b> dan <b>Nilai Akhir</b> ditambahkan di paling kanan <i>sheet</i> komponen.
+    Mahasiswa yang kolom Remedial-nya kosong tetap memakai nilai awal. Rekap otomatis memakai Nilai Akhir.<br>
+    Nilai remedial bisa diketik langsung atau diimpor lewat <i>Impor nilai dari Excel</i>
+    (pilih tujuan <i>&lt;komponen&gt; › Remedial</i>).
+  </div>
+
+  <p class="ok" id="okMsg"></p>
+  <p class="error" id="errorMsg"></p>
+
+  <div class="actions">
+    <button class="btn-danger kiri" id="btnHapus" style="display:none;" onclick="hapus()">Hapus kolom remedial</button>
+    <button class="btn-cancel" onclick="google.script.host.close()">Tutup</button>
+    <button class="btn-ok" id="btnOk" onclick="simpan()" disabled>Tambah kolom remedial</button>
+  </div>
+
+  <script>
+    var info = null;
+    var yakinHapus = false;
+
+    function el(id) { return document.getElementById(id); }
+
+    function tampilkan(id, pesan) {
+      el(id).textContent = pesan || '';
+      el(id).style.display = pesan ? 'block' : 'none';
+    }
+
+    function terpilih() {
+      var nama = el('komponen').value;
+      for (var i = 0; i < info.komponen.length; i++) if (info.komponen[i].nama === nama) return info.komponen[i];
+      return null;
+    }
+
+    function mode() {
+      return document.querySelector('input[name=mode]:checked').value;
+    }
+
+    function aturTampilan() {
+      var k = terpilih();
+      yakinHapus = false;
+      el('btnHapus').classList.remove('yakin');
+      el('btnHapus').textContent = 'Hapus kolom remedial';
+      el('btnHapus').style.display = k && k.ada ? '' : 'none';
+      el('btnOk').textContent = k && k.ada ? 'Simpan cara hitung' : 'Tambah kolom remedial';
+      el('btnOk').disabled = !k;
+      el('status').className = 'status' + (k && k.ada ? ' ada' : '');
+      el('status').textContent = !k ? '' : (k.ada
+        ? '✓ Sudah punya kolom remedial (' + (k.mode === 'terbaik' ? 'nilai terbaik' : 'rata-rata') + ')'
+        : 'Belum punya kolom remedial');
+      if (k) document.querySelector('input[name=mode][value=' + k.mode + ']').checked = true;
+      var opt = el('komponen').options[el('komponen').selectedIndex];
+      if (opt && k) opt.textContent = k.nama + (k.ada ? '  (sudah ada remedial)' : '');
+    }
+
+    function sibuk(ya) {
+      el('btnOk').disabled = ya;
+      el('btnHapus').disabled = ya;
+      el('komponen').disabled = ya;
+    }
+
+    function simpan() {
+      var k = terpilih();
+      tampilkan('errorMsg', '');
+      tampilkan('okMsg', '');
+      sibuk(true);
+      google.script.run
+        .withSuccessHandler(function(r) {
+          k.ada = true;
+          k.mode = mode();
+          sibuk(false);
+          aturTampilan();
+          tampilkan('okMsg', (r.baru ? '✓ Kolom remedial ditambahkan. ' : '✓ Disimpan. ') + 'Nilai akhir = ' + r.cara + '.');
+        })
+        .withFailureHandler(function(err) {
+          sibuk(false);
+          tampilkan('errorMsg', err.message);
+        })
+        .rpc('simpanRemedial', [k.nama, mode()]);
+    }
+
+    function hapus() {
+      var k = terpilih();
+      if (!yakinHapus) {
+        yakinHapus = true;
+        el('btnHapus').classList.add('yakin');
+        el('btnHapus').textContent = 'Klik lagi: nilai remedial ikut terhapus';
+        return;
+      }
+      tampilkan('errorMsg', '');
+      tampilkan('okMsg', '');
+      sibuk(true);
+      google.script.run
+        .withSuccessHandler(function() {
+          k.ada = false;
+          sibuk(false);
+          aturTampilan();
+          tampilkan('okMsg', '✓ Kolom remedial dihapus.');
+        })
+        .withFailureHandler(function(err) {
+          sibuk(false);
+          tampilkan('errorMsg', err.message);
+        })
+        .rpc('hapusRemedial', [k.nama]);
+    }
+
+    google.script.run
+      .withSuccessHandler(function(i) {
+        info = i;
+        var sel = el('komponen');
+        i.komponen.forEach(function(k) {
+          var opt = document.createElement('option');
+          opt.value = k.nama;
+          opt.textContent = k.nama + (k.ada ? '  (sudah ada remedial)' : '');
+          sel.appendChild(opt);
+        });
+        var adaAktif = i.komponen.some(function(k) { return k.nama === i.aktif; });
+        if (adaAktif) sel.value = i.aktif;
+        sel.addEventListener('change', function() {
+          tampilkan('okMsg', '');
+          tampilkan('errorMsg', '');
+          aturTampilan();
+        });
+        aturTampilan();
+      })
+      .withFailureHandler(function(err) {
+        el('status').textContent = '';
+        tampilkan('errorMsg', err.message);
+      })
+      .rpc('getRemedialInfo', []);
+  </script>
+</body>
+</html>

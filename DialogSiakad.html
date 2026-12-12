@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      color: #202124;
+      padding: 16px 20px;
+    }
+    .ringkas {
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+      padding: 8px 12px;
+      background: #f8f9fa;
+      margin-bottom: 12px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .line { margin: 3px 0; }
+    .ok { color: #1E8C45; }
+    .warn { color: #b06000; }
+    .bad { color: #d93025; }
+    .muted { color: #5f6368; }
+    details { margin: 2px 0 6px 14px; font-size: 12px; }
+    summary { cursor: pointer; color: #1a73e8; }
+    details ul { margin: 4px 0 0 18px; }
+    .judul { font-weight: bold; margin-bottom: 6px; }
+    .tabel {
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+      height: 250px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+    }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: 4px 8px; border-bottom: 1px solid #f1f3f4; text-align: left; vertical-align: middle; }
+    th { background: #f8f9fa; position: sticky; top: 0; font-size: 12px; color: #5f6368; }
+    td.kolom { width: 55%; }
+    td.kolom .contoh { display: block; color: #5f6368; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 290px; }
+    tr.dipetakan td { background: #e8f0fe; }
+    select {
+      width: 100%;
+      padding: 4px 6px;
+      font-size: 13px;
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+    }
+    .opsi { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+    .opsi select { width: auto; }
+    .check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; }
+    button { padding: 6px 16px; font-size: 13px; border-radius: 4px; border: none; cursor: pointer; }
+    .btn-cancel { background: #f1f3f4; color: #202124; }
+    .btn-ok { background: #1a73e8; color: white; }
+    button:disabled { background: #f1f3f4; color: #aaa; cursor: default; }
+    .error { color: #d93025; font-size: 12px; margin-bottom: 10px; display: none; }
+    #hasil { display: none; }
+    #hasil .line { margin: 6px 0; }
+    .langkah {
+      background: #fef9e7;
+      border-left: 3px solid #f9ab00;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.6;
+      border-radius: 0 4px 4px 0;
+      margin: 12px 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="form">
+    <div class="ringkas" id="ringkas"><div class="muted">Membaca sheet SIAKAD…</div></div>
+
+    <div class="judul">Kolom yang diisi dari Rekap</div>
+    <div class="tabel">
+      <table>
+        <thead><tr><th>Kolom di sheet SIAKAD</th><th>Isi dengan</th></tr></thead>
+        <tbody id="peta"></tbody>
+      </table>
+    </div>
+
+    <div class="opsi">
+      <label class="check">Pembulatan
+        <select id="desimal">
+          <option value="-1">Apa adanya</option>
+          <option value="0">Bilangan bulat</option>
+          <option value="1">1 angka desimal</option>
+          <option value="2" selected>2 angka desimal</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="timpa" checked> Timpa isi yang sudah ada</label>
+    </div>
+
+    <p class="error" id="errorMsg"></p>
+
+    <div class="actions">
+      <button class="btn-cancel" onclick="google.script.host.close()">Batal</button>
+      <button class="btn-ok" id="btnOk" onclick="isi()" disabled>Isi nilai</button>
+    </div>
+  </div>
+
+  <div id="hasil">
+    <div id="hasilIsi"></div>
+    <div class="actions" style="margin-top:16px;">
+      <button class="btn-cancel" id="btnHapus" onclick="hapusSheet()">Hapus sheet SIAKAD</button>
+      <button class="btn-ok" onclick="google.script.host.close()">Tutup</button>
+    </div>
+  </div>
+
+  <script>
+    var info = null;
+    var JANGAN = '';
+
+    function el(id) { return document.getElementById(id); }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"]/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+      });
+    }
+
+    function tampilkanError(pesan) {
+      el('errorMsg').textContent = pesan || '';
+      el('errorMsg').style.display = pesan ? 'block' : 'none';
+    }
+
+    function daftar(judul, items, fmt, kelas) {
+      if (!items.length) return '';
+      var isi = items.slice(0, 50).map(function(x) { return '<li>' + esc(fmt(x)) + '</li>'; }).join('');
+      if (items.length > 50) isi += '<li>… dan ' + (items.length - 50) + ' lainnya</li>';
+      return '<div class="line ' + kelas + '">' + esc(judul) + '</div>' +
+        '<details><summary>Lihat daftar</summary><ul>' + isi + '</ul></details>';
+    }
+
+    function tampilkanRingkas() {
+      var h = '<div class="line ok">✓ ' + info.cocok + ' baris mahasiswa dikenali (kolom NIM: ' + info.nimHuruf +
+        (info.barisJudul ? ', baris judul: ' + info.barisJudul : '') + ')</div>';
+      info.peringatan.forEach(function(p) { h += '<div class="line bad">' + esc(p) + '</div>'; });
+      if (info.nimGanda) h += '<div class="line warn">' + info.nimGanda + ' NIM muncul lebih dari sekali; semuanya diisi.</div>';
+      h += daftar(info.tidakTerdaftar.length + ' NIM di file SIAKAD tidak ada di sheet Mahasiswa (tidak diisi)',
+        info.tidakTerdaftar, function(x) { return 'Baris ' + x.baris + ': ' + x.nim; }, 'warn');
+      h += daftar(info.tidakAdaDiSiakad.length + ' mahasiswa tidak ada di file SIAKAD',
+        info.tidakAdaDiSiakad, function(x) { return x.nim + ' — ' + x.nama; }, 'warn');
+      el('ringkas').innerHTML = h;
+    }
+
+    function isiTabel() {
+      var tbody = el('peta');
+      info.kolom.forEach(function(k) {
+        if (k.index === info.nimCol) return;
+        if (!k.judul && !k.terisi) return;
+        var tr = document.createElement('tr');
+        var td1 = document.createElement('td');
+        td1.className = 'kolom';
+        td1.innerHTML = '<b>' + esc(k.huruf) + '</b> — ' + esc(k.judul || '(tanpa judul)') +
+          '<span class="contoh">' + (k.contoh.length ? 'isi: ' + esc(k.contoh.join(', ')) : 'kosong') + '</span>';
+        var td2 = document.createElement('td');
+        var sel = document.createElement('select');
+        sel.setAttribute('data-kolom', k.index);
+        var opt = document.createElement('option');
+        opt.value = JANGAN;
+        opt.textContent = '— jangan diubah —';
+        sel.appendChild(opt);
+        info.sumber.forEach(function(s) {
+          var o = document.createElement('option');
+          o.value = s.id;
+          o.textContent = s.label;
+          sel.appendChild(o);
+        });
+        if (info.tebakan[k.index] !== undefined) sel.value = info.tebakan[k.index];
+        sel.addEventListener('change', function() { tandai(tr, sel); perbaruiTombol(); });
+        td2.appendChild(sel);
+        tr.appendChild(td1);
+        tr.appendChild(td2);
+        tbody.appendChild(tr);
+        tandai(tr, sel);
+      });
+    }
+
+    function tandai(tr, sel) {
+      tr.className = sel.value === JANGAN ? '' : 'dipetakan';
+    }
+
+    function peta() {
+      var hasil = [];
+      document.querySelectorAll('select[data-kolom]').forEach(function(sel) {
+        if (sel.value !== JANGAN) hasil.push({ kolom: Number(sel.getAttribute('data-kolom')), sumber: Number(sel.value) });
+      });
+      return hasil;
+    }
+
+    function perbaruiTombol() {
+      el('btnOk').disabled = !info || !info.rekapSesuai || peta().length === 0;
+    }
+
+    function isi() {
+      el('btnOk').disabled = true;
+      el('btnOk').textContent = 'Mengisi…';
+      tampilkanError('');
+      google.script.run
+        .withSuccessHandler(tampilkanHasil)
+        .withFailureHandler(function(err) {
+          tampilkanError(err.message);
+          el('btnOk').textContent = 'Isi nilai';
+          perbaruiTombol();
+        })
+        .rpc('isiSiakad', [{ peta: peta(), desimal: Number(el('desimal').value), timpa: el('timpa').checked }]);
+    }
+
+    function tampilkanHasil(r) {
+      var h = '';
+      r.hasil.forEach(function(x) {
+        h += '<div class="line ok">✓ Kolom ' + esc(x.kolom) + (x.judul ? ' (' + esc(x.judul) + ')' : '') +
+          ': ' + x.ditulis + ' baris diisi dengan ' + esc(x.sumber) +
+          (x.dilewati ? ', ' + x.dilewati + ' tidak ditimpa' : '') + '</div>';
+      });
+      if (r.tidakTerdaftar) h += '<div class="line warn">' + r.tidakTerdaftar + ' baris dengan NIM tidak terdaftar dibiarkan.</div>';
+      if (r.tidakAdaDiSiakad) h += '<div class="line warn">' + r.tidakAdaDiSiakad + ' mahasiswa tidak ada di file SIAKAD.</div>';
+      var kolom = r.hasil.map(function(x) { return x.kolom; }).join(', ');
+      h += '<div class="langkah"><b>Langkah berikutnya</b><br>' +
+        'Kolom ' + esc(r.hasil[0].kolom) + ' baris ' + r.barisAwal + '–' + r.barisAkhir + ' sudah terpilih di sheet SIAKAD. ' +
+        'Salin (Ctrl+C), lalu di file xlsx klik sel yang sama dan tempel sebagai nilai (Ctrl+Shift+V atau Paste Values). ' +
+        (r.hasil.length > 1 ? 'Ulangi untuk kolom ' + esc(kolom) + '. ' : '') +
+        'Simpan file xlsx, lalu unggah ke SIAKAD.</div>';
+      el('hasilIsi').innerHTML = h;
+      el('form').style.display = 'none';
+      el('hasil').style.display = 'block';
+    }
+
+    function hapusSheet() {
+      el('btnHapus').disabled = true;
+      google.script.run
+        .withSuccessHandler(function() { google.script.host.close(); })
+        .withFailureHandler(function(err) {
+          el('btnHapus').disabled = false;
+          el('hasilIsi').insertAdjacentHTML('beforeend', '<div class="line bad">' + esc(err.message) + '</div>');
+        })
+        .rpc('hapusSheetSiakad', []);
+    }
+
+    google.script.run
+      .withSuccessHandler(function(i) {
+        info = i;
+        tampilkanRingkas();
+        isiTabel();
+        perbaruiTombol();
+      })
+      .withFailureHandler(function(err) {
+        el('ringkas').innerHTML = '';
+        tampilkanError(err.message);
+      })
+      .rpc('getSiakadInfo', []);
+  </script>
+</body>
+</html>

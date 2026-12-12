@@ -86,12 +86,15 @@ Panduan yang sama, lengkap dengan status bobot saat ini, bisa dibuka dari *Nilai
 | **Komponen nilai → Tambah komponen** | Komponen nilai biasa, diisi manual, bisa langsung dengan subkomponen |
 | **Komponen nilai → Tambah subkomponen** | Menambah subkomponen (mis. Tugas 1, Tugas 2) ke *sheet* nilai yang sedang dibuka |
 | **Komponen nilai → Buat ujian pilihan ganda** | *Sheet* Kunci dan Jawaban, nilai dihitung otomatis |
+| **Komponen nilai → Pengumpulan tugas** | *Sheet* tugas berkotak centang (dikumpulkan/tidak), tombol centang/kosongkan semua, tambah tugas, atur nilai |
+| **Komponen nilai → Remedial** | Kolom Remedial dan Nilai Akhir (nilai terbaik atau rata-rata) untuk komponen yang dipilih |
 | **Komponen nilai → Impor nilai dari Excel** | Impor nilai, dicocokkan per NIM |
 | **Komponen nilai → Hapus komponen** | Menghapus komponen (pasangan Kunci ikut terhapus) |
 | **Komponen nilai → Ganti nama komponen** | Mengganti nama komponen (pasangan Kunci ikut berganti) |
 | **Rekap → Buat rekap** | Memilih komponen, membuat Bobot, Nilai, Rekap, Distribusi |
 | **Rekap → Perbarui rekap** | Memperbarui Rekap dan Distribusi tanpa menghapus bobot |
 | **Rekap → Export PDF** | Rekap dan Distribusi ke PDF di Google Drive |
+| **Rekap → Isi nilai ke format SIAKAD** | Mengisi kolom file xlsx SIAKAD (yang ditempel ke *sheet* SIAKAD) dari Rekap, dicocokkan per NIM |
 | **Reset → Hapus rekap** | Menghapus Bobot, Nilai, Rekap, Distribusi |
 | **Reset → Hapus semua sheet** | Mengembalikan *spreadsheet* ke kondisi awal (tidak bisa dibatalkan) |
 | **Periksa data** | Mencari data yang kosong, ganda, atau tidak valid |
@@ -132,6 +135,23 @@ Satu komponen nilai bisa tersusun dari beberapa subkomponen, misalnya Tugas = Tu
   - **`<nama>: Kunci`**: satu baris kunci jawaban per kode soal.
   - **`<nama>: Jawaban`**: kode soal dan jawaban tiap mahasiswa. Nilai dihitung otomatis sebagai jumlah jawaban benar × 100 / jumlah soal.
 
+### Pengumpulan tugas
+
+Untuk tugas yang hanya dicek dikumpulkan atau tidak, tanpa menilai isinya.
+
+- *Buat sheet pengumpulan*: masukkan nama *sheet* dan jumlah tugas (mis. `5`, menjadi Tugas 1–5) atau nama tugas dipisah koma. Susunannya: No., NIM, Nama, satu kolom kotak centang per tugas, lalu Nilai.
+- Nilai = rata-rata semua tugas; tugas yang dicentang bernilai 100 dan yang tidak 0. Kedua angka bisa diubah lewat *Atur nilai dikumpulkan/tidak* (mis. tidak mengumpulkan = 40).
+- Tombol **Centang semua** dan **Kosongkan semua** dipasang di kanan tabel (juga tersedia di menu). Klik dulu satu sel di kolom tugas yang dimaksud, lalu klik tombolnya; seluruh kolom itu berubah untuk semua mahasiswa. Bila tidak ada kolom tugas yang dipilih, Anda ditanya apakah semua tugas diubah. Beberapa sel sekaligus juga bisa dicentang dengan memilihnya lalu menekan Spasi.
+- *Tambah tugas* menambah kolom tugas baru tanpa mengubah centang yang sudah ada.
+
+### Remedial
+
+- Pilih komponen yang diremedial (komponen biasa, bersubkomponen, pilihan ganda, atau pengumpulan tugas) dan cara menghitung nilai akhir: **nilai terbaik** atau **rata-rata** nilai awal dan remedial.
+- Kolom **Remedial** dan **Nilai Akhir** ditambahkan di paling kanan *sheet* komponen; judul kolom Nilai menjadi *Nilai Awal*.
+- Mahasiswa yang kolom Remedial-nya kosong tetap memakai nilai awal. Rekap otomatis memakai Nilai Akhir.
+- Nilai remedial bisa diketik atau diimpor lewat *Impor nilai dari Excel* dengan tujuan `<komponen> › Remedial`.
+- Buka menu ini lagi untuk mengganti cara hitung atau menghapus kolom remedial.
+
 ### Impor nilai dari Excel
 
 1. Jalankan *Komponen nilai → Impor nilai dari Excel*. Pada kali pertama, *sheet* **Impor** dibuat dengan format teks.
@@ -140,7 +160,7 @@ Satu komponen nilai bisa tersusun dari beberapa subkomponen, misalnya Tugas = Tu
    - **Kolom NIM** (pencocok) dan **kolom nilai**. Keduanya ditebak otomatis: kolom NIM dari yang paling banyak cocok dengan daftar mahasiswa, kolom nilai dari judul kolom seperti "Nilai", "Total", atau "Score".
    - **Baris judul:** apakah baris pertama berisi judul kolom.
    - **Skala:** *Otomatis* (0–10 bila semua nilai ≤ 10), *0–100*, atau *0–10* (dikali 10).
-   - **Tujuan:** *sheet* nilai yang sudah ada, atau *sheet* nilai baru yang namanya diambil dari judul kolom.
+   - **Tujuan:** *sheet* nilai yang sudah ada (atau subkomponennya, atau kolom Remedial-nya), atau *sheet* nilai baru yang namanya diambil dari judul kolom.
    - **Timpa nilai yang sudah ada** atau hanya isi sel yang kosong.
    - **Hapus *sheet* Impor** setelah selesai.
 4. Pratinjau menampilkan contoh hasil konversi, NIM yang tidak terdaftar, NIM ganda (yang dipakai kemunculan pertama), nilai tidak valid, mahasiswa tanpa nilai, dan jumlah nilai yang akan ditimpa.
@@ -162,9 +182,14 @@ Nilai akhir = Σ(nilai komponen × bobot) / 100 + *adjust*, dibatasi 0–100.
 - **Nilai:** batas nilai huruf.
 - **Rekap:**
   - Nilai per komponen, nilai akhir, dan nilai huruf berwarna sesuai *grade*.
-  - Baris statistik: Min, Average, Max, Std. Dev.
+  - Baris statistik: Min, Average, Median, Max, Std. Dev.
   - Baris **Adjust** untuk menggeser nilai tiap komponen dan nilai akhir.
-- **Distribusi:** jumlah mahasiswa per nilai huruf untuk nilai akhir (dengan diagram batang) dan untuk tiap komponen.
+- **Distribusi:**
+  - Jumlah dan persentase mahasiswa per nilai huruf untuk nilai akhir.
+  - Ringkasan nilai akhir: jumlah mahasiswa, rata-rata, median, minimum, maksimum, simpangan baku, jumlah lulus/tidak lulus, dan persentase kelulusan. **Batas lulus** (default D) bisa diubah di sel kuningnya dan tetap dipakai saat rekap diperbarui.
+  - Sebaran nilai akhir per rentang 10.
+  - Statistik tiap komponen: rata-rata, median, min, max, simpangan baku, % lulus, dan jumlah tiap nilai huruf (mengikuti batas di *sheet* Nilai).
+  - Grafik distribusi nilai huruf, sebaran nilai akhir, dan rata-rata per komponen.
 
 *Sheet* Nilai dan Distribusi diproteksi dengan peringatan agar formulanya tidak terubah tanpa sengaja.
 
@@ -172,12 +197,26 @@ Nilai akhir = Σ(nilai komponen × bobot) / 100 + *adjust*, dibatasi 0–100.
 
 Mengekspor Rekap dan Distribusi sebagai PDF *landscape* ke *folder* Google Drive yang sama dengan *spreadsheet*. Nama *file* mengikuti nama *spreadsheet*.
 
+### Isi nilai ke format SIAKAD
+
+1. Unduh file xlsx nilai dari SIAKAD.
+2. Jalankan *Rekap → Isi nilai ke format SIAKAD*. Pada kali pertama, *sheet* **SIAKAD** dibuat dengan format teks.
+3. Salin seluruh isi file xlsx (Ctrl+A, Ctrl+C) dan tempel ke *sheet* SIAKAD mulai sel A1 dengan Ctrl+Shift+V.
+4. Jalankan menu yang sama lagi. Dialog menampilkan:
+   - Kolom NIM dan baris judul yang dikenali otomatis, NIM di file yang tidak terdaftar, dan mahasiswa yang tidak ada di file.
+   - Daftar kolom file SIAKAD, masing-masing bisa diisi dengan Nilai Akhir, Nilai Huruf, atau nilai komponen tertentu. Kolom berjudul seperti "Nilai Angka" atau "Nilai Huruf" sudah ditebak.
+   - Pembulatan (apa adanya, bulat, 1 atau 2 desimal) dan pilihan menimpa isi yang sudah ada.
+5. Klik *Isi nilai*. Salin kolom yang sudah terisi dan tempel sebagai nilai ke sel yang sama di file xlsx, simpan, lalu unggah ke SIAKAD.
+
+Hanya baris mahasiswa yang NIM-nya terdaftar yang diisi; baris judul dan baris lain tidak diubah. Bila daftar mahasiswa berubah setelah rekap dibuat, jalankan *Perbarui rekap* dulu.
+
 ### Periksa data
 
 Melaporkan temuan per *sheet* dan baris:
 
 - **Mahasiswa:** NIM kosong, NIM ganda, nama kosong.
 - ***Sheet* nilai:** nilai bukan angka, nilai di luar 0–100, nilai belum diisi.
+- **Kolom Remedial:** nilai bukan angka atau di luar 0–100.
 - **Jawaban pilihan ganda:** jawaban tanpa kode soal, atau kode soal tanpa jawaban.
 - **Kunci pilihan ganda:** kunci jawaban kosong.
 
@@ -188,24 +227,26 @@ Penanda merah untuk nilai tidak valid juga dipasang ulang di semua *sheet* nilai
 Membuat salinan *spreadsheet* di *folder* yang sama, termasuk *script*-nya, sehingga menu **Nilai** tetap ada.
 
 - **Ikut tersalin:** komponen nilai, bobot, batas nilai huruf, serta pilihan dan urutan rekap.
-- **Dikosongkan:** semua isian nilai dan jawaban.
+- **Dikosongkan:** semua isian nilai, jawaban, nilai remedial, dan centang pengumpulan tugas.
 - **Daftar mahasiswa:** bisa dikosongkan dengan jumlah baris baru, atau dipertahankan.
 - **Kunci jawaban** pilihan ganda bisa dipertahankan.
-- **Tidak disalin:** Rekap, Distribusi, dan Impor. Jalankan *Perbarui rekap* di *spreadsheet* baru setelah nilai terisi.
+- **Tidak disalin:** Rekap, Distribusi, Impor, dan SIAKAD. Jalankan *Perbarui rekap* di *spreadsheet* baru setelah nilai terisi.
 
 ## Sheet yang dibuat
 
 | *Sheet* | Dibuat oleh | Isi |
 |---|---|---|
 | Mahasiswa | Buat daftar mahasiswa | No., NIM, Nama |
-| `<nama>` | Buat *sheet* nilai / Impor | No., NIM, Nama, [subkomponen…], Nilai |
+| `<nama>` | Tambah komponen / Impor | No., NIM, Nama, [subkomponen…], Nilai, [Remedial, Nilai Akhir] |
+| `<nama>` | Buat *sheet* pengumpulan | No., NIM, Nama, kotak centang per tugas, Nilai, [Remedial, Nilai Akhir] |
 | `<nama>: Kunci` | Buat ujian pilihan ganda | Kunci jawaban per kode soal |
 | `<nama>: Jawaban` | Buat ujian pilihan ganda | Kode soal, jawaban, nilai otomatis |
 | Impor | Impor nilai dari Excel | Data tempelan sementara |
+| SIAKAD | Isi nilai ke format SIAKAD | Isi file xlsx SIAKAD yang ditempel, lalu diisi nilai |
 | Bobot | Buat rekap | Bobot per komponen |
 | Nilai | Buat rekap | Batas nilai huruf |
 | Rekap | Buat rekap | Rekap nilai dan statistik |
-| Distribusi | Buat rekap | Distribusi nilai huruf |
+| Distribusi | Buat rekap | Distribusi nilai huruf, ringkasan dan statistik, grafik |
 
 ## Konfigurasi
 
@@ -227,12 +268,15 @@ Batas nilai huruf bawaan (`CONFIG.GRADE_DATA`) disalin ke *sheet* **Nilai** saat
 ## Struktur repo
 
 ```
-Code.gs             Library NilaiLib: menu, pembuatan sheet, impor, rekap, periksa data, salin kelas
+Code.gs             Library NilaiLib: menu, pembuatan sheet, impor, remedial, rekap, SIAKAD, periksa data, salin kelas
 appsscript.json     Manifes library (runtime V8 dan daftar izin)
 Panduan.html        Panduan di dalam spreadsheet (Nilai → Panduan)
 DialogRekap.html    Dialog pilih dan urutkan komponen rekap
 DialogImpor.html    Dialog impor nilai dari Excel
 DialogSalin.html    Dialog salin struktur ke kelas baru
+DialogRemedial.html Dialog remedial komponen nilai
+DialogSiakad.html   Dialog isi nilai ke format SIAKAD
+assets/             Gambar tombol Centang semua / Kosongkan semua (diambil dari repo saat dipasang)
 Dialoghapus.html    Dialog hapus komponen nilai
 Dialogrename.html   Dialog ganti nama komponen nilai
 pemasang/Code.gs     Skrip penghubung yang dipasang di setiap spreadsheet

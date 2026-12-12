@@ -202,6 +202,34 @@
     </div>
 
     <div class="sub-option">
+      <span class="step-menu">Nilai → Komponen nilai → Pengumpulan tugas → Buat sheet pengumpulan</span>
+      <div class="step-desc">
+        Untuk tugas yang hanya dicek dikumpulkan atau tidak. Masukkan nama <em>sheet</em> dan jumlah tugas
+        (atau nama tugas dipisah koma). Tiap tugas berupa kotak centang; Nilai = rata-rata semua tugas, dengan
+        tugas yang dicentang bernilai 100 dan yang tidak 0.
+        <ul>
+          <li>Tombol <strong>Centang semua</strong> / <strong>Kosongkan semua</strong> di kanan tabel (juga ada di menu):
+            klik dulu satu sel di kolom tugas yang dimaksud, lalu klik tombolnya. Bila tidak ada kolom tugas yang dipilih,
+            akan ditanyakan apakah semua tugas diubah.</li>
+          <li>Beberapa sel sekaligus juga bisa dicentang dengan memilihnya lalu menekan Spasi.</li>
+          <li><em>Tambah tugas</em> menambah kolom tugas baru; centang yang sudah ada tidak berubah.</li>
+          <li><em>Atur nilai dikumpulkan/tidak</em> mengubah angka 100 dan 0 tadi (mis. tidak mengumpulkan = 40).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sub-option">
+      <span class="step-menu">Nilai → Komponen nilai → Remedial</span>
+      <div class="step-desc">
+        Pilih komponen yang diremedial dan cara menghitung nilai akhirnya: <strong>nilai terbaik</strong> (tertinggi antara
+        nilai awal dan remedial) atau <strong>rata-rata</strong> keduanya. Kolom <em>Remedial</em> dan <em>Nilai Akhir</em>
+        ditambahkan di paling kanan <em>sheet</em> komponen. Mahasiswa yang kolom Remedial-nya kosong tetap memakai nilai awal,
+        dan Rekap otomatis memakai Nilai Akhir. Nilai remedial bisa diketik atau diimpor (tujuan
+        <em>&lt;komponen&gt; › Remedial</em>). Buka menu ini lagi untuk mengganti cara hitung atau menghapus kolom remedial.
+      </div>
+    </div>
+
+    <div class="sub-option">
       <span class="step-menu">Nilai → Komponen nilai → Impor nilai dari Excel</span>
       <div class="step-desc">
         Saat pertama dijalankan, <em>sheet</em> <em>Impor</em> dibuat. Tempel data dari Excel ke sana mulai A1
@@ -253,14 +281,24 @@
       <ul>
         <li>Kolom <strong>Nilai Huruf</strong> diberi warna pastel sesuai grade (hijau = A, merah = E)</li>
         <li>Baris <strong>Average</strong> diberi warna pastel sesuai rata-rata tiap komponen</li>
-        <li>Baris statistik ditampilkan di bawah data: Min, Average, Max, Std. Dev</li>
+        <li>Baris statistik ditampilkan di bawah data: Min, Average, Median, Max, Std. Dev</li>
         <li>Baris <strong>Adjust</strong> dapat diisi untuk menggeser nilai tiap komponen</li>
       </ul>
       Di <em>sheet</em> Distribusi:
       <ul>
-        <li>Tabel utama: distribusi grade Nilai Akhir beserta diagram batang</li>
-        <li>Tabel per komponen: distribusi grade untuk setiap komponen nilai</li>
+        <li>Distribusi nilai huruf Nilai Akhir (jumlah dan persentase)</li>
+        <li>Ringkasan Nilai Akhir: jumlah mahasiswa, rata-rata, median, minimum, maksimum, simpangan baku,
+          jumlah lulus/tidak lulus, dan persentase kelulusan</li>
+        <li>Sebaran Nilai Akhir per rentang 10 (0–&lt;10, …, 90–100)</li>
+        <li>Statistik per komponen: rata-rata, median, min, max, simpangan baku, % lulus, dan jumlah tiap nilai huruf</li>
+        <li>Tiga grafik: distribusi nilai huruf, sebaran Nilai Akhir, dan rata-rata per komponen</li>
       </ul>
+    </div>
+    <div class="note">
+      <strong>Batas lulus</strong> (default D) bisa diubah di sel kuning pada tabel Ringkasan Nilai Akhir.
+      Pilihan ini tetap dipakai saat rekap diperbarui.
+    </div>
+    <div class="step-desc">
     </div>
   </div>
 
@@ -285,6 +323,27 @@
     <div class="step-desc">
       Mengekspor <em>sheet</em> Rekap dan Distribusi sebagai PDF landscape ke <em>folder</em> Google Drive
       yang sama dengan <em>spreadsheet</em> ini. Nama file mengikuti nama <em>spreadsheet</em>.
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-header">
+      <div class="step-number">5</div>
+      <div class="step-title">Isi nilai ke format SIAKAD</div>
+    </div>
+    <span class="step-menu">Nilai → Rekap → Isi nilai ke format SIAKAD</span>
+    <div class="step-desc">
+      <ul>
+        <li>Unduh file xlsx dari SIAKAD. Jalankan menu ini: <em>sheet</em> <em>SIAKAD</em> dibuat.</li>
+        <li>Salin seluruh isi file xlsx (Ctrl+A, Ctrl+C), tempel ke <em>sheet</em> <em>SIAKAD</em> mulai A1 dengan Ctrl+Shift+V,
+          lalu jalankan menu ini lagi.</li>
+        <li>Di dialog, kolom NIM dan baris judul dikenali otomatis. Pilih kolom mana diisi dengan apa (Nilai Akhir,
+          Nilai Huruf, atau komponen tertentu); kolom berjudul seperti "Nilai Angka"/"Nilai Huruf" sudah ditebak.
+          Atur pembulatan, lalu klik <em>Isi nilai</em>.</li>
+        <li>Salin kolom yang sudah terisi, tempel sebagai nilai ke sel yang sama di file xlsx, simpan, lalu unggah ke SIAKAD.</li>
+      </ul>
+      Baris judul dan NIM yang tidak terdaftar di <em>sheet</em> Mahasiswa tidak diubah. Bila daftar mahasiswa berubah
+      setelah rekap dibuat, jalankan <em>Perbarui rekap</em> dulu.
     </div>
   </div>
 
