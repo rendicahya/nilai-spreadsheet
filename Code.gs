@@ -32,6 +32,8 @@ const MENU_SLOT = {
   kosongkanCentang: 22,
   aturNilaiPengumpulan: 23,
   tambahTugasPengumpulan: 24,
+  kunciNilai: 25,
+  bukaKunciNilai: 26,
 };
 
 function menuFn_(nama) {
@@ -43,7 +45,27 @@ function menuFn_(nama) {
 function menu(slot) {
   const nama = Object.keys(MENU_SLOT).find(k => MENU_SLOT[k] === slot);
   if (!nama) throw new Error(`Menu ${slot} tidak dikenal. Muat ulang halaman (F5).`);
+  if (tolakSaatTerkunci_(nama)) return;
+  migrasiSekali_();
   return MENU_FN_[nama]();
+}
+
+// Perbaikan untuk spreadsheet buatan versi lama, dijalankan sekali per spreadsheet saat
+// menu pertama kali dipakai. Penandanya disimpan sebagai metadata spreadsheet.
+const KUNCI_MIGRASI = "nilai.migrasi";
+const VERSI_MIGRASI = "2";
+
+function migrasiSekali_() {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const meta = ss.getDeveloperMetadata().find(m => m.getKey() === KUNCI_MIGRASI);
+    if (meta && meta.getValue() === VERSI_MIGRASI) return;
+    perbaikiFormatLama_(ss);
+    if (meta) meta.setValue(VERSI_MIGRASI);
+    else ss.addDeveloperMetadata(KUNCI_MIGRASI, VERSI_MIGRASI);
+  } catch (e) {
+    console.warn("Migrasi gagal: " + e);
+  }
 }
 
 /** Dipanggil google.script.run.rpc(nama, args) dari dialog, lewat skrip penghubung. */
@@ -78,6 +100,8 @@ function m21() { return menu(21); }
 function m22() { return menu(22); }
 function m23() { return menu(23); }
 function m24() { return menu(24); }
+function m25() { return menu(25); }
+function m26() { return menu(26); }
 
 // Susunan menu sebagai data. Skrip penghubung menyimpannya (lihat dataPembuka) agar menu
 // lengkap bisa langsung dipasang saat spreadsheet dibuka. onOpen sebagai simple trigger
@@ -121,6 +145,8 @@ function menuSpec() {
     ]],
     "-",
     i("Periksa data", "periksaData"),
+    i("Kunci nilai", "kunciNilai"),
+    i("Buka kunci nilai", "bukaKunciNilai"),
     i("Salin struktur ke kelas baru", "showSalinKelas"),
     "-",
     i("Panduan", "showPanduan"),
@@ -357,18 +383,69 @@ function pasangValidasiNIM(sheet, jumlah) {
   const nimRange = sheet.getRange(2, 2, jumlah, 1);
 
   const nimValidation = SpreadsheetApp.newDataValidation()
-    .requireFormulaSatisfied(`=COUNTIF($B$2:$B$${jumlah + 1},B2)=1`)
+    .requireFormulaSatisfied(rumusNIMUnik_(jumlah, "=1"))
     .setAllowInvalid(false)
     .setHelpText("NIM sudah digunakan oleh mahasiswa lain.")
     .build();
   nimRange.setDataValidation(nimValidation);
 
   const nimDuplicateRule = SpreadsheetApp.newConditionalFormatRule()
-    .whenFormulaSatisfied(`=COUNTIF($B$2:$B$${jumlah + 1},B2)>1`)
+    .whenFormulaSatisfied(rumusNIMUnik_(jumlah, ">1"))
     .setBackground("#F4CCCC")
     .setRanges([nimRange])
     .build();
   sheet.setConditionalFormatRules([nimDuplicateRule]);
+}
+
+// Rumus validasi dan format bersyarat disimpan apa adanya, tidak diterjemahkan ke pemisah
+// lokal spreadsheet. Di lokal Indonesia (pemisah ";") rumus berkoma jadi tidak valid, jadi
+// rumus di sini sengaja ditulis tanpa koma sama sekali.
+function rumusNIMUnik_(jumlah, banding) {
+  return `=SUMPRODUCT(--($B$2:$B$${jumlah + 1}=B2))${banding}`;
+}
+
+function rumusNilaiTidakValid_(cell) {
+  return `=((${cell}<>"")*(NOT(ISNUMBER(${cell}))+(${cell}<0)+(${cell}>100)))>0`;
+}
+
+// Memperbaiki aturan berkoma dari versi lama di spreadsheet yang sudah ada, dan menghapus
+// cetak tebal kolom Nilai hasil rumus. Aman dijalankan berulang.
+function perbaikiFormatLama_(ss) {
+  ss.getSheets().forEach(sheet => {
+    const rules = sheet.getConditionalFormatRules();
+    let berubah = false;
+    const baru = rules.map(r => {
+      const bc = r.getBooleanCondition();
+      if (!bc || bc.getCriteriaType() !== SpreadsheetApp.BooleanCriteria.CUSTOM_FORMULA) return r;
+      const f = String(bc.getCriteriaValues()[0]);
+      if (!f.includes(",")) return r;
+      const rg = r.getRanges()[0];
+      const cell = columnToLetter(rg.getColumn()) + rg.getRow();
+      let fBaru = null;
+      if (f.includes("NOT(ISNUMBER(")) fBaru = rumusNilaiTidakValid_(cell);
+      else if (/^=COUNTIF\(\$B\$2:\$B\$\d+,B2\)>1$/.test(f)) fBaru = f.replace(/^=COUNTIF\((\$B\$2:\$B\$\d+),B2\)>1$/, "=SUMPRODUCT(--($1=B2))>1");
+      if (!fBaru) return r;
+      berubah = true;
+      return r.copy().whenFormulaSatisfied(fBaru).build();
+    });
+    if (berubah) sheet.setConditionalFormatRules(baru);
+  });
+
+  const mhs = ss.getSheetByName(CONFIG.MAHASISWA_SHEET);
+  if (mhs && mhs.getLastRow() >= 2) {
+    const dv = mhs.getRange(2, 2).getDataValidation();
+    const f = dv && dv.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.CUSTOM_FORMULA
+      ? String(dv.getCriteriaValues()[0]) : "";
+    if (f.includes(",")) pasangValidasiNIM(mhs, mhs.getLastRow() - 1);
+  }
+
+  getScoreSheetNames(ss).forEach(nama => {
+    const sheet = ss.getSheetByName(nama);
+    const s = strukturSheetNilai_(sheet);
+    if (s.sub.length && sheet.getLastRow() >= 2) {
+      sheet.getRange(2, s.nilaiCol, sheet.getLastRow() - 1, 1).setFontWeight("normal");
+    }
+  });
 }
 
 // Menambah baris kosong di Mahasiswa dan semua sheet komponen nilai
@@ -679,7 +756,7 @@ function rapikanSheetSub_(sheet, count, nilaiCol) {
   nilai
     .setDataValidation(null)
     .setFormulas(Array.from({ length: count }, (_, i) => [rumusRataSub_(i + 2, nilaiCol)]))
-    .setFontWeight("bold");
+    .setFontWeight("normal");
   applyDynamicNumberFormat(nilai);
 
   const semua = sheet.getRange(2, KOLOM_SUB_PERTAMA, count, jumlahSub + 1);
@@ -1017,7 +1094,7 @@ function rapikanSheetPengumpulan_(sheet, count, dariBaris, dariKolom) {
   nilai
     .setDataValidation(null)
     .setFormulas(Array.from({ length: count }, (_, i) => [rumusPengumpulan_(i + 2, p.nilaiCol, p.ya, p.tidak)]))
-    .setFontWeight("bold");
+    .setFontWeight("normal");
   applyDynamicNumberFormat(nilai);
 
   sheet.setConditionalFormatRules([]);
@@ -2374,7 +2451,7 @@ function applyColorScale(sheet, range) {
 function applyInvalidScoreRule(sheet, range) {
   const cell = columnToLetter(range.getColumn()) + range.getRow();
   const rule = SpreadsheetApp.newConditionalFormatRule()
-    .whenFormulaSatisfied(`=AND(${cell}<>"",OR(NOT(ISNUMBER(${cell})),${cell}<0,${cell}>100))`)
+    .whenFormulaSatisfied(rumusNilaiTidakValid_(cell))
     .setBackground("#CC0000")
     .setFontColor("#FFFFFF")
     .setRanges([range])
@@ -3225,6 +3302,7 @@ function salinKeKelasBaru(opts) {
   const folder = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
   const salinan = file.makeCopy(nama, folder);
   const baru = SpreadsheetApp.openById(salinan.getId());
+  lepasKunci_(baru);
 
   // Rekap & Distribusi berisi data kelas lama; dibuat ulang lewat "Perbarui rekap".
   // Bobot dan Nilai (batas nilai huruf) dipertahankan.
@@ -3276,10 +3354,146 @@ function salinKeKelasBaru(opts) {
   return { nama, url: baru.getUrl() };
 }
 
+// ===================== Kunci nilai =====================
+// Setelah nilai final, semua sheet diproteksi agar tidak berubah tanpa sengaja. Proteksi
+// buatan fitur ini dikenali dari deskripsinya; proteksi buatan sendiri tidak disentuh.
+// Mode biasa: siapa pun (termasuk pemilik) mendapat peringatan saat mengedit. Mode ketat:
+// editor lain tidak bisa mengedit sama sekali (pemilik dan Anda tetap bisa, tanpa peringatan).
+// Selama terkunci, menu yang mengubah data ditolak sampai kunci dibuka.
+
+const DESKRIPSI_KUNCI = "Nilai dikunci (menu Nilai › Kunci nilai)";
+const SHEET_BEBAS_KUNCI = [CONFIG.IMPORT_SHEET, CONFIG.SIAKAD_SHEET];
+const MENU_SAAT_TERKUNCI = [
+  "showPanduan", "infoVersi", "exportPDF", "periksaData", "showIsiSiakad", "showSalinKelas",
+  "kunciNilai", "bukaKunciNilai",
+];
+
+function proteksiKunci_(ss) {
+  const hasil = [];
+  ss.getSheets().forEach(sheet => {
+    sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET)
+      .filter(p => p.getDescription() === DESKRIPSI_KUNCI)
+      .forEach(p => hasil.push(p));
+  });
+  return hasil;
+}
+
+function nilaiTerkunci_(ss) {
+  return proteksiKunci_(ss).length > 0;
+}
+
+function lepasKunci_(ss) {
+  let dilepas = 0;
+  let gagal = 0;
+  proteksiKunci_(ss).forEach(p => {
+    if (p.canEdit()) { p.remove(); dilepas++; } else gagal++;
+  });
+  return { dilepas, gagal };
+}
+
+function tolakSaatTerkunci_(nama) {
+  if (MENU_SAAT_TERKUNCI.includes(nama)) return false;
+  if (!nilaiTerkunci_(SpreadsheetApp.getActiveSpreadsheet())) return false;
+  const ui = SpreadsheetApp.getUi();
+  ui.alert(
+    "Nilai Terkunci",
+    "Nilai sedang dikunci, jadi menu ini tidak bisa dipakai.\n\n"
+      + "Buka kunci dulu lewat menu Nilai › Buka kunci nilai, lalu kunci lagi setelah selesai.",
+    ui.ButtonSet.OK
+  );
+  return true;
+}
+
+function kunciNilai() {
+  const ui = SpreadsheetApp.getUi();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (nilaiTerkunci_(ss)) {
+    ui.alert("Kunci Nilai", "Nilai sudah dikunci. Pakai \"Buka kunci nilai\" untuk membukanya.", ui.ButtonSet.OK);
+    return;
+  }
+
+  // Email pengguna butuh izin userinfo.email yang tidak diminta skrip penghubung, jadi bisa
+  // kosong. Pemilik dan pengguna saat ini memang tidak bisa dihapus dari editor proteksi.
+  let saya = "";
+  try { saya = Session.getEffectiveUser().getEmail(); } catch (e) { /* tanpa izin email */ }
+  const adaEditorLain = ss.getEditors().length > 1;
+
+  const umum = "Semua sheet akan dikunci (kecuali sheet Impor dan SIAKAD). Selama terkunci, "
+    + "menu yang mengubah data tidak bisa dipakai. Export PDF, Periksa data, dan Isi nilai ke "
+    + "format SIAKAD tetap bisa.";
+
+  let ketat = false;
+  if (adaEditorLain) {
+    const r = ui.alert(
+      "Kunci Nilai",
+      `${umum}\n\nSpreadsheet ini bisa diedit orang lain. Cegah editor lain mengubah nilai sama sekali?\n\n`
+        + "• Ya: editor lain tidak bisa mengedit. Anda tetap bisa mengedit tanpa peringatan.\n"
+        + "• Tidak: semua orang, termasuk Anda, hanya mendapat peringatan saat mengedit.",
+      ui.ButtonSet.YES_NO_CANCEL
+    );
+    if (r === ui.Button.CANCEL || r === ui.Button.CLOSE) return;
+    ketat = r === ui.Button.YES;
+  } else {
+    const r = ui.alert(
+      "Kunci Nilai",
+      `${umum}\n\nSetiap kali ada yang mencoba mengedit sheet, Google Sheets akan menampilkan peringatan dulu.\n\nKunci sekarang?`,
+      ui.ButtonSet.OK_CANCEL
+    );
+    if (r !== ui.Button.OK) return;
+  }
+
+  let jumlah = 0;
+  ss.getSheets()
+    .filter(s => !SHEET_BEBAS_KUNCI.includes(s.getName()))
+    .forEach(sheet => {
+      const p = sheet.protect().setDescription(DESKRIPSI_KUNCI);
+      if (ketat) {
+        if (saya) p.addEditor(saya);
+        p.removeEditors(p.getEditors());
+        if (p.canDomainEdit()) p.setDomainEdit(false);
+      } else {
+        p.setWarningOnly(true);
+      }
+      jumlah++;
+    });
+
+  ss.toast(
+    ketat ? "Editor lain tidak bisa mengubah nilai." : "Mengedit sheet akan memunculkan peringatan.",
+    `${jumlah} sheet dikunci`,
+    6
+  );
+}
+
+function bukaKunciNilai() {
+  const ui = SpreadsheetApp.getUi();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (!nilaiTerkunci_(ss)) {
+    ui.alert("Buka Kunci Nilai", "Nilai tidak sedang dikunci.", ui.ButtonSet.OK);
+    return;
+  }
+
+  const r = ui.alert("Buka Kunci Nilai", "Buka kunci semua sheet sehingga nilai bisa diubah lagi?", ui.ButtonSet.OK_CANCEL);
+  if (r !== ui.Button.OK) return;
+
+  const { dilepas, gagal } = lepasKunci_(ss);
+  if (gagal) {
+    ui.alert(
+      "Buka Kunci Nilai",
+      `${dilepas} sheet dibuka, tetapi ${gagal} sheet tidak bisa dibuka karena Anda tidak punya izin `
+        + "mengubah proteksinya. Minta pemilik spreadsheet untuk membukanya.",
+      ui.ButtonSet.OK
+    );
+    return;
+  }
+  ss.toast("Nilai bisa diubah lagi.", `${dilepas} sheet dibuka`, 5);
+}
+
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.12";
+const VERSION = "v26.12.14";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();
@@ -3297,7 +3511,7 @@ const MENU_FN_ = {
   showHapusSheetUjian, showRenameSheetUjian, buatSummary, perbaruiRekap, exportPDF,
   resetRekap, resetSemua, periksaData, showSalinKelas, showPanduan, infoVersi,
   tambahSubkomponen, showRemedial, showIsiSiakad, buatSheetPengumpulan, centangSemua,
-  kosongkanCentang, aturNilaiPengumpulan, tambahTugasPengumpulan,
+  kosongkanCentang, aturNilaiPengumpulan, tambahTugasPengumpulan, kunciNilai, bukaKunciNilai,
 };
 
 const RPC_FN_ = {

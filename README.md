@@ -98,6 +98,7 @@ Panduan yang sama, lengkap dengan status bobot saat ini, bisa dibuka dari *Nilai
 | **Reset → Hapus rekap** | Menghapus Bobot, Nilai, Rekap, Distribusi |
 | **Reset → Hapus semua sheet** | Mengembalikan *spreadsheet* ke kondisi awal (tidak bisa dibatalkan) |
 | **Periksa data** | Mencari data yang kosong, ganda, atau tidak valid |
+| **Kunci nilai** / **Buka kunci nilai** | Memproteksi semua *sheet* setelah nilai final, atau melepasnya |
 | **Salin struktur ke kelas baru** | Membuat salinan kosong untuk kelas lain |
 | **Panduan** | Panduan penggunaan dan status |
 | `v<yy>.<mm>.<dd>` | Versi *library* yang sedang berjalan |
@@ -222,6 +223,15 @@ Melaporkan temuan per *sheet* dan baris:
 
 Penanda merah untuk nilai tidak valid juga dipasang ulang di semua *sheet* nilai, termasuk *sheet* yang dibuat oleh versi lama.
 
+### Kunci nilai
+
+*Kunci nilai* memproteksi semua *sheet* kecuali Impor dan SIAKAD, agar nilai final tidak berubah tanpa sengaja. *Buka kunci nilai* melepasnya lagi.
+
+- **Mode biasa:** siapa pun yang mengedit, termasuk pemilik, mendapat peringatan dulu dari Google Sheets.
+- **Mode ketat:** ditawarkan bila *spreadsheet* punya editor lain. Editor lain tidak bisa mengedit sama sekali; pemilik dan Anda tetap bisa.
+- Selama terkunci, menu yang mengubah data ditolak. Export PDF, Periksa data, Isi nilai ke format SIAKAD, dan Salin struktur ke kelas baru tetap bisa dipakai.
+- Hanya proteksi buatan fitur ini yang dilepas; proteksi buatan sendiri tidak disentuh. Salinan kelas baru tidak ikut terkunci.
+
 ### Salin struktur ke kelas baru
 
 Membuat salinan *spreadsheet* di *folder* yang sama, termasuk *script*-nya, sehingga menu **Nilai** tetap ada.
@@ -277,8 +287,8 @@ DialogSalin.html    Dialog salin struktur ke kelas baru
 DialogRemedial.html Dialog remedial komponen nilai
 DialogSiakad.html   Dialog isi nilai ke format SIAKAD
 assets/             Gambar tombol Centang semua / Kosongkan semua (diambil dari repo saat dipasang)
-Dialoghapus.html    Dialog hapus komponen nilai
-Dialogrename.html   Dialog ganti nama komponen nilai
+DialogHapus.html    Dialog hapus komponen nilai
+DialogRename.html   Dialog ganti nama komponen nilai
 pemasang/Code.gs     Skrip penghubung yang dipasang di setiap spreadsheet
 pemasang/appsscript.json  Manifes skrip penghubung (dependensi library dan izin)
 .clasp.json         ID proyek library untuk clasp
