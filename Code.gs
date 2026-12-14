@@ -68,6 +68,62 @@ function migrasiSekali_() {
   }
 }
 
+// ===================== Pemisah argumen rumus =====================
+// Rumus di kode ini ditulis dengan koma. Di sebagian lokal (mis. Indonesia) Sheets memakai
+// titik koma, jadi pemisah yang dipakai dideteksi sekali per lokal dengan rumus uji, lalu
+// disimpan sebagai metadata spreadsheet.
+const KUNCI_PEMISAH = "nilai.pemisah";
+let pemisahCache_ = null;
+
+function pemisah_() {
+  if (pemisahCache_) return pemisahCache_;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const locale = ss.getSpreadsheetLocale();
+  const meta = ss.getDeveloperMetadata().find(m => m.getKey() === KUNCI_PEMISAH);
+  const tersimpan = meta ? String(meta.getValue()).split("|") : [];
+  if (tersimpan[0] === locale && (tersimpan[1] === "," || tersimpan[1] === ";")) {
+    return (pemisahCache_ = tersimpan[1]);
+  }
+
+  let p = ",";
+  const aktif = ss.getActiveSheet();
+  const uji = ss.insertSheet();
+  try {
+    const c = uji.getRange(1, 1);
+    c.setFormula("=IF(TRUE,1,0)");
+    SpreadsheetApp.flush();
+    if (c.getValue() !== 1) {
+      c.setFormula("=IF(TRUE;1;0)");
+      SpreadsheetApp.flush();
+      if (c.getValue() === 1) p = ";";
+    }
+  } catch (e) {
+    p = ";";
+  } finally {
+    ss.deleteSheet(uji);
+    if (aktif) aktif.activate();
+  }
+
+  const nilai = `${locale}|${p}`;
+  if (meta) meta.setValue(nilai);
+  else ss.addDeveloperMetadata(KUNCI_PEMISAH, nilai);
+  return (pemisahCache_ = p);
+}
+
+/** Sesuaikan pemisah argumen rumus (string atau array 2D) dengan lokal spreadsheet. */
+function lokal_(f) {
+  if (Array.isArray(f)) return f.map(lokal_);
+  if (typeof f !== "string" || !f.startsWith("=") || !f.includes(",")) return f;
+  if (pemisah_() === ",") return f;
+  let out = "", dq = false, sq = false;
+  for (const ch of f) {
+    if (ch === '"' && !sq) dq = !dq;
+    else if (ch === "'" && !dq) sq = !sq;
+    out += ch === "," && !dq && !sq ? ";" : ch;
+  }
+  return out;
+}
+
 /** Dipanggil google.script.run.rpc(nama, args) dari dialog, lewat skrip penghubung. */
 function rpc(nama, args) {
   if (!Object.prototype.hasOwnProperty.call(RPC_FN_, nama)) throw new Error(`Fungsi tidak dikenal: ${nama}`);
@@ -493,7 +549,7 @@ function tambahMahasiswaKeKomponen(ss, jumlahLama, jumlahTambah, jumlahBaru) {
     const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
     const isJawaban = exam.sheetName.endsWith(CONFIG.ANSWER_SUFFIX);
 
-    sheet.getRange(startRow, 1, jumlahTambah, 3).setFormulas(mahasiswaFormulas);
+    sheet.getRange(startRow, 1, jumlahTambah, 3).setFormulas(lokal_(mahasiswaFormulas));
 
     if (isJawaban) {
       const codeCol = headers.indexOf("Kode Soal") + 1;
@@ -538,7 +594,7 @@ function tambahMahasiswaKeKomponen(ss, jumlahLama, jumlahTambah, jumlahBaru) {
       });
 
       const pgScoreRange = sheet.getRange(startRow, scoreCol, jumlahTambah, 1);
-      pgScoreRange.setFormulas(scoreFormulas);
+      pgScoreRange.setFormulas(lokal_(scoreFormulas));
       pgScoreRange.setFontWeight("bold");
       applyDynamicNumberFormat(pgScoreRange);
       applyColorScale(sheet, pgScoreRange);
@@ -640,7 +696,7 @@ function buatScoreSheetBaru(ss, namaSheet, mahasiswaCount) {
 
   sheet
     .getRange(2, 1, mahasiswaCount, 3)
-    .setFormulas(getMahasiswaFormulas(mahasiswaCount));
+    .setFormulas(lokal_(getMahasiswaFormulas(mahasiswaCount)));
 
   sheet
     .getRange(2, 4, mahasiswaCount, 1)
@@ -755,7 +811,7 @@ function rapikanSheetSub_(sheet, count, nilaiCol) {
   const nilai = sheet.getRange(2, nilaiCol, count, 1);
   nilai
     .setDataValidation(null)
-    .setFormulas(Array.from({ length: count }, (_, i) => [rumusRataSub_(i + 2, nilaiCol)]))
+    .setFormulas(lokal_(Array.from({ length: count }, (_, i) => [rumusRataSub_(i + 2, nilaiCol)])))
     .setFontWeight("normal");
   applyDynamicNumberFormat(nilai);
 
@@ -931,7 +987,7 @@ function rapikanRemedial_(sheet, count, mode) {
   const akhir = sheet.getRange(2, rem.akhirCol, count, 1);
   akhir
     .setDataValidation(null)
-    .setFormulas(Array.from({ length: count }, (_, i) => [rumusRemedial_(i + 2, rem.asalCol, rem.remCol, cara)]))
+    .setFormulas(lokal_(Array.from({ length: count }, (_, i) => [rumusRemedial_(i + 2, rem.asalCol, rem.remCol, cara)])))
     .setFontWeight("bold");
   applyDynamicNumberFormat(akhir);
 
@@ -1100,7 +1156,7 @@ function rapikanSheetPengumpulan_(sheet, count, dariBaris, dariKolom) {
   const nilai = sheet.getRange(2, p.nilaiCol, count, 1);
   nilai
     .setDataValidation(null)
-    .setFormulas(Array.from({ length: count }, (_, i) => [rumusPengumpulan_(i + 2, p.nilaiCol, p.ya, p.tidak)]))
+    .setFormulas(lokal_(Array.from({ length: count }, (_, i) => [rumusPengumpulan_(i + 2, p.nilaiCol, p.ya, p.tidak)])))
     .setFontWeight("normal");
   applyDynamicNumberFormat(nilai);
 
@@ -1203,7 +1259,7 @@ function buatSheetPengumpulan() {
   const sheet = recreateSheet(ss, namaSheet);
   const header = ["No.", "NIM", "Nama", ...tugas, JUDUL_NILAI];
   sheet.getRange(1, 1, 1, header.length).setValues([header]);
-  sheet.getRange(2, 1, count, 3).setFormulas(getMahasiswaFormulas(count));
+  sheet.getRange(2, 1, count, 3).setFormulas(lokal_(getMahasiswaFormulas(count)));
   setNilaiPengumpulan_(sheet, PENGUMPULAN_DEFAULT);
 
   setColumnWidths(sheet, [CONFIG.COLUMN_WIDTHS.NO, CONFIG.COLUMN_WIDTHS.NIM, CONFIG.COLUMN_WIDTHS.NAMA]);
@@ -1494,7 +1550,7 @@ function buatJawabanSheet(sheet, kunciSheetName, mahasiswaCount, jumlahSoal, kod
 
   sheet
     .getRange(2, 1, mahasiswaCount, 3)
-    .setFormulas(getMahasiswaFormulas(mahasiswaCount));
+    .setFormulas(lokal_(getMahasiswaFormulas(mahasiswaCount)));
 
   const codeValidation = SpreadsheetApp.newDataValidation()
     .requireValueInList(kodeSoalList, true)
@@ -1522,7 +1578,7 @@ function buatJawabanSheet(sheet, kunciSheetName, mahasiswaCount, jumlahSoal, kod
 
   sheet
     .getRange(2, scoreCol, mahasiswaCount, 1)
-    .setFormulas(scoreFormulas);
+    .setFormulas(lokal_(scoreFormulas));
 
   const pgScoreRange = sheet.getRange(2, scoreCol, mahasiswaCount, 1);
   pgScoreRange.setFontWeight("bold");
@@ -1810,7 +1866,7 @@ function buatWeightsSheet(sheet, examSheets) {
   const data = [
     ["No.", "Nilai", "Bobot"],
     ...examSheets.map((exam, i) => [i + 1, exam.label, ""]),
-    ["", "Total", `=SUM(C2:C${examSheets.length + 1})`]
+    ["", "Total", lokal_(`=SUM(C2:C${examSheets.length + 1})`)]
   ];
 
   sheet.getRange(1, 1, data.length, 3).setValues(data);
@@ -1910,13 +1966,13 @@ function buatDistributionSheet(sheet, examSheets, mahasiswaCount, batasLulus) {
   sheet.getRange(1, 1, 1, 3).setValues([["Nilai", "Jumlah", "Persentase"]]);
   formatHeader(sheet.getRange(1, 1, 1, 3));
   sheet.getRange(2, 1, G, 1).setValues(grades.map(g => [g]));
-  sheet.getRange(2, 2, G, 1).setFormulas(grades.map(g => [`=COUNTIF(${huruf},"${g}")`]));
-  sheet.getRange(2, 3, G, 1).setFormulas(grades.map((_, i) => [`=B${i + 2}/${mahasiswaCount}`]));
+  sheet.getRange(2, 2, G, 1).setFormulas(lokal_(grades.map(g => [`=COUNTIF(${huruf},"${g}")`])));
+  sheet.getRange(2, 3, G, 1).setFormulas(lokal_(grades.map((_, i) => [`=B${i + 2}/${mahasiswaCount}`])));
   sheet.getRange(2, 3, G, 1).setNumberFormat("0.00%");
 
   sheet.getRange(totalRow, 1).setValue("Total");
-  sheet.getRange(totalRow, 2).setFormula(`=SUM(B2:B${G + 1})`);
-  sheet.getRange(totalRow, 3).setFormula(`=SUM(C2:C${G + 1})`);
+  sheet.getRange(totalRow, 2).setFormula(lokal_(`=SUM(B2:B${G + 1})`));
+  sheet.getRange(totalRow, 3).setFormula(lokal_(`=SUM(C2:C${G + 1})`));
   sheet.getRange(totalRow, 3).setNumberFormat("0.00%");
   sheet.getRange(totalRow, 1, 1, 3).setFontWeight("bold");
   applyTableBorder(sheet, 1, 1, totalRow, 3);
@@ -1941,7 +1997,7 @@ function buatDistributionSheet(sheet, examSheets, mahasiswaCount, batasLulus) {
   sheet.getRange(r0 + 1, 1, ringkasan.length, 1).setValues(ringkasan.map(r => [r[0]]));
   ringkasan.forEach((r, i) => {
     const cell = sheet.getRange(r0 + 1 + i, 2);
-    if (String(r[1]).startsWith("=")) cell.setFormula(r[1]);
+    if (String(r[1]).startsWith("=")) cell.setFormula(lokal_(r[1]));
     else cell.setValue(r[1]);
   });
   applyDynamicNumberFormat(sheet.getRange(r0 + 1, 2, 6, 1));
@@ -1971,7 +2027,7 @@ function buatDistributionSheet(sheet, examSheets, mahasiswaCount, batasLulus) {
   sheet.getRange(s0, 1, 1, 2).setValues([["Rentang Nilai Akhir", "Jumlah"]]);
   formatHeader(sheet.getRange(s0, 1, 1, 2));
   sheet.getRange(s0 + 1, 1, rentang.length, 1).setValues(rentang.map(r => [r[0]]));
-  sheet.getRange(s0 + 1, 2, rentang.length, 1).setFormulas(rentang.map(r => [r[1]]));
+  sheet.getRange(s0 + 1, 2, rentang.length, 1).setFormulas(lokal_(rentang.map(r => [r[1]])));
   applyTableBorder(sheet, s0, 1, rentang.length + 1, 2);
 
   // 4. Statistik dan distribusi huruf per komponen. Jumlah huruf dihitung dari batas di
@@ -1992,7 +2048,7 @@ function buatDistributionSheet(sheet, examSheets, mahasiswaCount, batasLulus) {
   sheet.getRange(k0, 1, 1, headerK.length).setValues([headerK]);
   formatHeader(sheet.getRange(k0, 1, 1, headerK.length));
   sheet.getRange(k0 + 1, 1, baris.length, 1).setValues(baris.map(b => [b.label]));
-  sheet.getRange(k0 + 1, 2, baris.length, headerK.length - 1).setFormulas(baris.map(b => [
+  sheet.getRange(k0 + 1, 2, baris.length, headerK.length - 1).setFormulas(lokal_(baris.map(b => [
     `=AVERAGE(${b.rg})`,
     `=MEDIAN(${b.rg})`,
     `=MIN(${b.rg})`,
@@ -2000,7 +2056,7 @@ function buatDistributionSheet(sheet, examSheets, mahasiswaCount, batasLulus) {
     `=STDEV(${b.rg})`,
     `=IF(COUNT(${b.rg})=0,0,COUNTIF(${b.rg},">="&${minLulus})/COUNT(${b.rg}))`,
     ...grades.map((_, k) => hitungHuruf(b.rg, k)),
-  ]));
+  ])));
   applyDynamicNumberFormat(sheet.getRange(k0 + 1, 2, baris.length, 5));
   sheet.getRange(k0 + 1, 7, baris.length, 1).setNumberFormat("0.00%");
   sheet.getRange(k0 + baris.length, 1, 1, headerK.length).setFontWeight("bold");
@@ -2101,27 +2157,27 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
 
     sheet
       .getRange(2, col, mahasiswaCount, 1)
-      .setFormulas(formulas);
+      .setFormulas(lokal_(formulas));
 
     sheet
       .getRange(stdRow, col)
-      .setFormula(`=STDEV(${colLetter}2:${colLetter}${mahasiswaCount + 1})`);
+      .setFormula(lokal_(`=STDEV(${colLetter}2:${colLetter}${mahasiswaCount + 1})`));
 
     sheet
       .getRange(minRow, col)
-      .setFormula(`=MIN(${colLetter}2:${colLetter}${mahasiswaCount + 1})`);
+      .setFormula(lokal_(`=MIN(${colLetter}2:${colLetter}${mahasiswaCount + 1})`));
 
     sheet
       .getRange(avgRow, col)
-      .setFormula(`=AVERAGE(${colLetter}2:${colLetter}${mahasiswaCount + 1})`);
+      .setFormula(lokal_(`=AVERAGE(${colLetter}2:${colLetter}${mahasiswaCount + 1})`));
 
     sheet
       .getRange(medianRow, col)
-      .setFormula(`=MEDIAN(${colLetter}2:${colLetter}${mahasiswaCount + 1})`);
+      .setFormula(lokal_(`=MEDIAN(${colLetter}2:${colLetter}${mahasiswaCount + 1})`));
 
     sheet
       .getRange(maxRow, col)
-      .setFormula(`=MAX(${colLetter}2:${colLetter}${mahasiswaCount + 1})`);
+      .setFormula(lokal_(`=MAX(${colLetter}2:${colLetter}${mahasiswaCount + 1})`));
 
     sheet
       .getRange(adjustRow, col)
@@ -2149,33 +2205,33 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
 
   sheet
     .getRange(2, finalCol, mahasiswaCount, 1)
-    .setFormulas(finalFormulas);
+    .setFormulas(lokal_(finalFormulas));
 
   sheet
     .getRange(2, gradeCol, mahasiswaCount, 1)
-    .setFormulas(gradeFormulas);
+    .setFormulas(lokal_(gradeFormulas));
 
   sheet.getRange(2, finalCol, mahasiswaCount, 2).setFontWeight("bold");
 
   sheet
     .getRange(stdRow, finalCol)
-    .setFormula(`=STDEV(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`);
+    .setFormula(lokal_(`=STDEV(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`));
 
   sheet
     .getRange(minRow, finalCol)
-    .setFormula(`=MIN(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`);
+    .setFormula(lokal_(`=MIN(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`));
 
   sheet
     .getRange(avgRow, finalCol)
-    .setFormula(`=AVERAGE(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`);
+    .setFormula(lokal_(`=AVERAGE(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`));
 
   sheet
     .getRange(medianRow, finalCol)
-    .setFormula(`=MEDIAN(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`);
+    .setFormula(lokal_(`=MEDIAN(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`));
 
   sheet
     .getRange(maxRow, finalCol)
-    .setFormula(`=MAX(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`);
+    .setFormula(lokal_(`=MAX(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`));
 
   sheet.getRange(adjustRow, finalCol).setValue(0);
 
@@ -3520,7 +3576,7 @@ function bukaKunciNilai() {
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.14d";
+const VERSION = "v26.12.14e";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();
