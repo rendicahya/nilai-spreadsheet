@@ -2683,11 +2683,11 @@ function getImporInfo() {
 
   const tebakNim = kolom.reduce((best, k) => k.cocokNIM > best.cocokNIM ? k : best, kolom[0]).index;
 
-  const kandidatNilai = kolom.filter(k => k.index !== tebakNim && k.rasioAngka >= 0.8 && k.dalamRentang);
-  const denganJudul = kandidatNilai.find(k => /nilai|score|skor|total|akhir|grade/i.test(k.judul));
-  const tebakNilai = denganJudul
-    ? denganJudul.index
-    : (kandidatNilai.length ? kandidatNilai[kandidatNilai.length - 1].index : (tebakNim === 0 && numCols > 1 ? 1 : 0));
+  // Default kolom nilai: kolom paling kanan yang berisi data (selain kolom NIM)
+  const terisi = kolom.filter(k => k.index !== tebakNim && k.contoh.length > 0);
+  const tebakNilai = terisi.length
+    ? terisi[terisi.length - 1].index
+    : (tebakNim === numCols - 1 && numCols > 1 ? numCols - 2 : numCols - 1);
 
   return {
     kolom,
@@ -3518,7 +3518,7 @@ function bukaKunciNilai() {
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.14b";
+const VERSION = "v26.12.14c";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();

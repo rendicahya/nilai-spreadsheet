@@ -158,7 +158,7 @@ Untuk tugas yang hanya dicek dikumpulkan atau tidak, tanpa menilai isinya.
 1. Jalankan *Komponen nilai → Impor nilai dari Excel*. Pada kali pertama, *sheet* **Impor** dibuat dengan format teks.
 2. Tempel data dari Excel ke *sheet* Impor mulai sel A1, sebaiknya dengan Ctrl+Shift+V.
 3. Jalankan menu yang sama lagi. Dialog impor terbuka dengan pilihan berikut:
-   - **Kolom NIM** (pencocok) dan **kolom nilai**. Keduanya ditebak otomatis: kolom NIM dari yang paling banyak cocok dengan daftar mahasiswa, kolom nilai dari judul kolom seperti "Nilai", "Total", atau "Score".
+   - **Kolom NIM** (pencocok) dan **kolom nilai**. Keduanya ditebak otomatis: kolom NIM dari yang paling banyak cocok dengan daftar mahasiswa, kolom nilai default-nya kolom paling kanan yang berisi data.
    - **Baris judul:** apakah baris pertama berisi judul kolom.
    - **Skala:** *Otomatis* (0–10 bila semua nilai ≤ 10), *0–100*, atau *0–10* (dikali 10).
    - **Tujuan:** *sheet* nilai yang sudah ada (atau subkomponennya, atau kolom Remedial-nya), atau *sheet* nilai baru yang namanya diambil dari judul kolom.
