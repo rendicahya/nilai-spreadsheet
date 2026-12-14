@@ -2272,12 +2272,16 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
 
   applyTableBorder(sheet, 1, 1, adjustRow, headers.length);
 
-  setColumnWidths(sheet, [
-    CONFIG.COLUMN_WIDTHS.NO,
-    CONFIG.COLUMN_WIDTHS.NIM,
-    CONFIG.COLUMN_WIDTHS.NAMA,
-    ...Array(headers.length - 3).fill(CONFIG.COLUMN_WIDTHS.SCORE)
-  ]);
+  // Lebar kompak: judul kolom dibungkus (wrap), kolom nilai sempit,
+  // NIM & Nama menyesuaikan isi terpanjang.
+  sheet.getRange(1, 1, 1, headers.length)
+    .setWrap(true)
+    .setVerticalAlignment("middle")
+    .setHorizontalAlignment("center");
+  sheet.setColumnWidth(1, LEBAR_REKAP.NO);
+  sesuaikanLebarKolom_(sheet, 2, LEBAR_REKAP.NIM_MIN);
+  sesuaikanLebarKolom_(sheet, 3, LEBAR_REKAP.NAMA_MIN);
+  sheet.setColumnWidths(firstExamCol, headers.length - 3, LEBAR_REKAP.NILAI);
 
   sheet.setFrozenRows(1);
 }
@@ -2499,11 +2503,12 @@ function setColumnWidths(sheet, widths) {
 }
 
 const LEBAR_AUTO_MIN = 150;
+const LEBAR_REKAP = { NO: 40, NIM_MIN: 80, NAMA_MIN: 100, NILAI: 70 };
 
-function sesuaikanLebarKolom_(sheet, col) {
+function sesuaikanLebarKolom_(sheet, col, min = LEBAR_AUTO_MIN) {
   SpreadsheetApp.flush(); // rumus nama (dari sheet Mahasiswa) harus sudah terhitung
   sheet.autoResizeColumn(col);
-  sheet.setColumnWidth(col, Math.max(LEBAR_AUTO_MIN, sheet.getColumnWidth(col) + 16));
+  sheet.setColumnWidth(col, Math.max(min, sheet.getColumnWidth(col) + 12));
 }
 
 function applyColorScale(sheet, range) {
@@ -3586,7 +3591,7 @@ function bukaKunciNilai() {
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.14f";
+const VERSION = "v26.12.14g";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();
