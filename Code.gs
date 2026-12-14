@@ -529,8 +529,8 @@ function tambahMahasiswaKeKomponen(ss, jumlahLama, jumlahTambah, jumlahBaru) {
         const row = startRow + i;
         const answerRange = `${firstLetter}${row}:${lastLetter}${row}`;
         const codeCell = `${codeLetter}${row}`;
-        const keyTable = `'${kunciSheetName}'!${keyFirstLetter}2:${keyLastLetter}1000`;
-        const keyCodeColumn = `'${kunciSheetName}'!A2:A1000`;
+        const keyTable = `${refSheet_(kunciSheetName)}!${keyFirstLetter}2:${keyLastLetter}1000`;
+        const keyCodeColumn = `${refSheet_(kunciSheetName)}!A2:A1000`;
         const keyRow = `INDEX(${keyTable},MATCH(${codeCell},${keyCodeColumn},0),0)`;
         return [
           `=IF(${codeCell}="","",SUMPRODUCT(--(${answerRange}=${keyRow}))*(100/${jumlahSoal}))`
@@ -896,6 +896,11 @@ function infoRemedial_(sheet) {
 function kolomNilaiDasar_(sheet) {
   const rem = infoRemedial_(sheet);
   return rem ? rem.asalCol : sheet.getLastColumn();
+}
+
+// Nama sheet untuk dirujuk di rumus: selalu dikutip, petik di dalamnya digandakan
+function refSheet_(nama) {
+  return `'${String(nama).replace(/'/g, "''")}'`;
 }
 
 function rumusRemedial_(row, asalCol, remCol, mode) {
@@ -1505,8 +1510,8 @@ function buatJawabanSheet(sheet, kunciSheetName, mahasiswaCount, jumlahSoal, kod
     const row = i + 2;
     const answerRange = `${firstLetter}${row}:${lastLetter}${row}`;
     const codeCell = `${codeLetter}${row}`;
-    const keyTable = `'${kunciSheetName}'!${keyFirstLetter}2:${keyLastLetter}1000`;
-    const keyCodeColumn = `'${kunciSheetName}'!A2:A1000`;
+    const keyTable = `${refSheet_(kunciSheetName)}!${keyFirstLetter}2:${keyLastLetter}1000`;
+    const keyCodeColumn = `${refSheet_(kunciSheetName)}!A2:A1000`;
     const keyRow = `INDEX(${keyTable},MATCH(${codeCell},${keyCodeColumn},0),0)`;
     return [
       `=IF(${codeCell}="","",SUMPRODUCT(--(${answerRange}=${keyRow}))*(100/${jumlahSoal}))`
@@ -2083,7 +2088,7 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
     // Nilai komponen = kolom terakhir sheetnya (Nilai, atau Nilai Akhir bila ada remedial).
     // N() membuat sel kosong atau "" dihitung 0.
     const sourceCell = (row) =>
-      `N(OFFSET('${exam.sheetName}'!$A$${row},0,COUNTA('${exam.sheetName}'!$1:$1)-1))`;
+      `N(OFFSET(${refSheet_(exam.sheetName)}!$A$${row},0,COUNTA(${refSheet_(exam.sheetName)}!$1:$1)-1))`;
 
     const formulas = Array.from(
       { length: mahasiswaCount },
@@ -3368,11 +3373,22 @@ const MENU_SAAT_TERKUNCI = [
   "kunciNilai", "bukaKunciNilai",
 ];
 
+// Satu sheet hanya bisa punya satu proteksi sheet, dan sheet.protect() mengembalikan proteksi
+// yang sudah ada (mis. "Sheet sistem" yang mode peringatan). Deskripsi semulanya disimpan di
+// belakang deskripsi kunci agar bisa dipulihkan saat kunci dibuka.
+const PENANDA_SEMULA = " [semula: ";
+
+function deskripsiSemula_(desc) {
+  if (desc === DESKRIPSI_KUNCI) return null;
+  const awal = DESKRIPSI_KUNCI + PENANDA_SEMULA;
+  return desc.startsWith(awal) && desc.endsWith("]") ? desc.slice(awal.length, -1) : undefined;
+}
+
 function proteksiKunci_(ss) {
   const hasil = [];
   ss.getSheets().forEach(sheet => {
     sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET)
-      .filter(p => p.getDescription() === DESKRIPSI_KUNCI)
+      .filter(p => deskripsiSemula_(p.getDescription() || "") !== undefined)
       .forEach(p => hasil.push(p));
   });
   return hasil;
@@ -3386,7 +3402,11 @@ function lepasKunci_(ss) {
   let dilepas = 0;
   let gagal = 0;
   proteksiKunci_(ss).forEach(p => {
-    if (p.canEdit()) { p.remove(); dilepas++; } else gagal++;
+    if (!p.canEdit()) { gagal++; return; }
+    const semula = deskripsiSemula_(p.getDescription() || "");
+    if (semula === null) p.remove();
+    else p.setDescription(semula).setWarningOnly(true);
+    dilepas++;
   });
   return { dilepas, gagal };
 }
@@ -3447,8 +3467,13 @@ function kunciNilai() {
   ss.getSheets()
     .filter(s => !SHEET_BEBAS_KUNCI.includes(s.getName()))
     .forEach(sheet => {
-      const p = sheet.protect().setDescription(DESKRIPSI_KUNCI);
+      const lama = sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET)[0];
+      // Proteksi ketat buatan sendiri dibiarkan apa adanya: sheet itu memang sudah terlindungi.
+      if (lama && !lama.isWarningOnly()) return;
+      const p = lama || sheet.protect();
+      p.setDescription(lama ? DESKRIPSI_KUNCI + PENANDA_SEMULA + (lama.getDescription() || "") + "]" : DESKRIPSI_KUNCI);
       if (ketat) {
+        p.setWarningOnly(false);
         if (saya) p.addEditor(saya);
         p.removeEditors(p.getEditors());
         if (p.canDomainEdit()) p.setDomainEdit(false);
@@ -3493,7 +3518,7 @@ function bukaKunciNilai() {
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.14";
+const VERSION = "v26.12.14b";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();
