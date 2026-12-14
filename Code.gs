@@ -1063,7 +1063,9 @@ function setNilaiPengumpulan_(sheet, nilai) {
 
 function rumusPengumpulan_(row, nilaiCol, ya, tidak) {
   const rg = `${columnToLetter(KOLOM_SUB_PERTAMA)}${row}:${columnToLetter(nilaiCol - 1)}${row}`;
-  return `=${tidak}+(${ya}-${tidak})*COUNTIF(${rg},TRUE)/COLUMNS(${rg})`;
+  // Tanpa pemisah argumen sama sekali, supaya aman di lokal mana pun (koma atau titik koma).
+  // TRUE*1 = 1, FALSE/kosong*1 = 0.
+  return `=${tidak}+(${ya}-${tidak})*SUMPRODUCT(${rg}*1)/COLUMNS(${rg})`;
 }
 
 // "5" berarti 5 tugas bernomor lanjutan (Tugas <mulai>..), selain itu daftar nama dipisah koma
@@ -3518,7 +3520,7 @@ function bukaKunciNilai() {
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.14c";
+const VERSION = "v26.12.14d";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();
