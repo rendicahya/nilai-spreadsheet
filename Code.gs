@@ -284,8 +284,8 @@ const CONFIG = {
   COLUMN_WIDTHS: {
     NO: 60,
     NIM: 120,
-    NAMA: 450,
-    SCORE: 120,
+    NAMA: "auto", // menyesuaikan isi sel terpanjang (lihat sesuaikanLebarKolom_)
+    SCORE: 100,
     QUESTION: 50,
     CODE: 90
   },
@@ -2490,10 +2490,20 @@ function applyTableBorder(sheet, row, col, numRows, numCols) {
     .setBorder(true, true, true, true, true, true);
 }
 
+// Lebar "auto" = menyesuaikan isi sel terpanjang di kolom itu
 function setColumnWidths(sheet, widths) {
   widths.forEach((width, index) => {
-    sheet.setColumnWidth(index + 1, width);
+    if (width === "auto") sesuaikanLebarKolom_(sheet, index + 1);
+    else sheet.setColumnWidth(index + 1, width);
   });
+}
+
+const LEBAR_AUTO_MIN = 150;
+
+function sesuaikanLebarKolom_(sheet, col) {
+  SpreadsheetApp.flush(); // rumus nama (dari sheet Mahasiswa) harus sudah terhitung
+  sheet.autoResizeColumn(col);
+  sheet.setColumnWidth(col, Math.max(LEBAR_AUTO_MIN, sheet.getColumnWidth(col) + 16));
 }
 
 function applyColorScale(sheet, range) {
@@ -3576,7 +3586,7 @@ function bukaKunciNilai() {
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.14e";
+const VERSION = "v26.12.14f";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();
