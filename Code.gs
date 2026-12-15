@@ -178,9 +178,6 @@ function menuSpec() {
         i("Buat sheet", "buatSheetPengumpulan"),
         i("Tambah tugas", "tambahTugasPengumpulan"),
         "-",
-        i("Centang semua", "centangSemua"),
-        i("Kosongkan semua centang", "kosongkanCentang"),
-        "-",
         i("Atur nilai dikumpulkan/tidak", "aturNilaiPengumpulan"),
       ]],
       i("Remedial", "showRemedial"),
@@ -3584,7 +3581,7 @@ function bukaKunciNilai() {
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.15a";
+const VERSION = "v26.12.15b";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();
