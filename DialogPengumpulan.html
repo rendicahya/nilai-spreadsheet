@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; font-size: 13px; color: #202124; padding: 20px; }
+    label { display: block; margin-bottom: 6px; font-weight: bold; }
+    input[type="text"] {
+      width: 100%; padding: 6px 8px; font-size: 13px;
+      border: 1px solid #dadce0; border-radius: 4px; margin-bottom: 6px;
+    }
+    input[type="text"]:focus { outline: none; border-color: #1a73e8; }
+    .hint { color: #5f6368; font-size: 12px; margin-bottom: 14px; line-height: 1.4; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; }
+    button { padding: 6px 16px; font-size: 13px; border-radius: 4px; border: none; cursor: pointer; }
+    .btn-cancel { background: #f1f3f4; color: #202124; }
+    .btn-simpan { background: #1a73e8; color: white; }
+    .btn-simpan:disabled { background: #f1f3f4; color: #aaa; cursor: default; }
+    .error { color: #d93025; font-size: 12px; margin-bottom: 12px; display: none; }
+  </style>
+</head>
+<body>
+  <label for="namaSheet">Nama sheet:</label>
+  <input type="text" id="namaSheet" value="Tugas" />
+  <p class="hint">Contoh: Tugas</p>
+
+  <label for="tugas">Daftar tugas:</label>
+  <input type="text" id="tugas" placeholder="5" />
+  <p class="hint">
+    Jumlah tugas (mis. 5, menjadi Tugas 1 sampai Tugas 5) atau nama tugas dipisah koma
+    (mis. Laporan 1, Laporan 2). Tugas bisa ditambah nanti.<br>
+    Dicentang bernilai <?= ya ?>, tidak dicentang <?= tidak ?>; bisa diubah lewat
+    menu Atur nilai dikumpulkan/tidak.
+  </p>
+  <p class="error" id="errorMsg"></p>
+
+  <div class="actions">
+    <button class="btn-cancel" onclick="google.script.host.close()">Batal</button>
+    <button class="btn-simpan" id="btnSimpan" onclick="simpan(false)">Buat</button>
+  </div>
+
+  <script>
+    function tampilkanError(pesan) {
+      const el = document.getElementById('errorMsg');
+      el.textContent = pesan;
+      el.style.display = 'block';
+      document.getElementById('btnSimpan').disabled = false;
+    }
+
+    function simpan(timpa) {
+      const nama = document.getElementById('namaSheet').value.trim();
+      const tugas = document.getElementById('tugas').value.trim();
+      document.getElementById('errorMsg').style.display = 'none';
+      if (!nama) return tampilkanError('Nama sheet tidak boleh kosong.');
+      if (!tugas) return tampilkanError('Daftar tugas tidak boleh kosong.');
+      document.getElementById('btnSimpan').disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.ok) return google.script.host.close();
+          if (res.konfirmasi) {
+            if (confirm('Sheet "' + nama + '" sudah ada dan akan ditimpa. Lanjutkan?')) simpan(true);
+            else document.getElementById('btnSimpan').disabled = false;
+            return;
+          }
+          tampilkanError(res.pesan);
+        })
+        .withFailureHandler(function(err) { tampilkanError(err.message); })
+        .rpc('buatPengumpulanDariDialog', [nama, tugas, timpa]);
+    }
+
+    ['namaSheet', 'tugas'].forEach(function(id) {
+      document.getElementById(id).addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') simpan(false);
+      });
+    });
+    document.getElementById('tugas').focus();
+  </script>
+</body>
+</html>

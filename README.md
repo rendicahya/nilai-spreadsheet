@@ -86,7 +86,7 @@ Panduan yang sama, lengkap dengan status bobot saat ini, bisa dibuka dari *Nilai
 | **Komponen nilai → Tambah komponen** | Komponen nilai biasa, diisi manual, bisa langsung dengan subkomponen |
 | **Komponen nilai → Tambah subkomponen** | Menambah subkomponen (mis. Tugas 1, Tugas 2) ke *sheet* nilai yang sedang dibuka |
 | **Komponen nilai → Buat ujian pilihan ganda** | *Sheet* Kunci dan Jawaban, nilai dihitung otomatis |
-| **Komponen nilai → Pengumpulan tugas** | *Sheet* tugas berkotak centang (dikumpulkan/tidak), tombol centang/kosongkan semua, tambah tugas, atur nilai |
+| **Komponen nilai → Komponen tugas** | *Sheet* tugas berkotak centang (dikumpulkan/tidak), tombol centang/kosongkan semua, tambah tugas, atur nilai |
 | **Komponen nilai → Remedial** | Kolom Remedial dan Nilai Akhir (nilai terbaik atau rata-rata) untuk komponen yang dipilih |
 | **Komponen nilai → Impor nilai dari Excel** | Impor nilai, dicocokkan per NIM |
 | **Komponen nilai → Hapus komponen** | Menghapus komponen (pasangan Kunci ikut terhapus) |
@@ -136,11 +136,11 @@ Satu komponen nilai bisa tersusun dari beberapa subkomponen, misalnya Tugas = Tu
   - **`<nama>: Kunci`**: satu baris kunci jawaban per kode soal.
   - **`<nama>: Jawaban`**: kode soal dan jawaban tiap mahasiswa. Nilai dihitung otomatis sebagai jumlah jawaban benar × 100 / jumlah soal.
 
-### Pengumpulan tugas
+### Komponen tugas
 
 Untuk tugas yang hanya dicek dikumpulkan atau tidak, tanpa menilai isinya.
 
-- *Buat sheet pengumpulan*: masukkan nama *sheet* dan jumlah tugas (mis. `5`, menjadi Tugas 1–5) atau nama tugas dipisah koma. Susunannya: No., NIM, Nama, satu kolom kotak centang per tugas, lalu Nilai.
+- *Buat sheet*: dalam satu dialog, masukkan nama *sheet* dan jumlah tugas (mis. `5`, menjadi Tugas 1–5) atau nama tugas dipisah koma. Susunannya: No., NIM, Nama, satu kolom kotak centang per tugas, lalu Nilai.
 - Nilai = rata-rata semua tugas; tugas yang dicentang bernilai 100 dan yang tidak 0. Kedua angka bisa diubah lewat *Atur nilai dikumpulkan/tidak* (mis. tidak mengumpulkan = 40).
 - Tombol **Centang semua** dan **Kosongkan semua** dipasang di kanan tabel (juga tersedia di menu). Klik dulu satu sel di kolom tugas yang dimaksud, lalu klik tombolnya; seluruh kolom itu berubah untuk semua mahasiswa. Bila tidak ada kolom tugas yang dipilih, Anda ditanya apakah semua tugas diubah. Beberapa sel sekaligus juga bisa dicentang dengan memilihnya lalu menekan Spasi.
 - *Tambah tugas* menambah kolom tugas baru tanpa mengubah centang yang sudah ada.

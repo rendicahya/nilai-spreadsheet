@@ -174,8 +174,8 @@ function menuSpec() {
       i("Tambah komponen", "buatScoreSheet"),
       i("Tambah subkomponen", "tambahSubkomponen"),
       i("Buat ujian pilihan ganda", "buatTestSheet"),
-      ["Pengumpulan tugas", [
-        i("Buat sheet pengumpulan", "buatSheetPengumpulan"),
+      ["Komponen tugas", [
+        i("Buat sheet", "buatSheetPengumpulan"),
         i("Tambah tugas", "tambahTugasPengumpulan"),
         "-",
         i("Centang semua", "centangSemua"),
@@ -845,7 +845,7 @@ function tambahSubkomponen() {
   if (infoPengumpulan_(sheet)) {
     ui.alert(
       "Tambah Subkomponen",
-      `Sheet "${namaSheet}" adalah sheet pengumpulan tugas. Gunakan menu Pengumpulan tugas → Tambah tugas.`,
+      `Sheet "${namaSheet}" adalah sheet pengumpulan tugas. Gunakan menu Komponen tugas → Tambah tugas.`,
       ui.ButtonSet.OK
     );
     return;
@@ -1137,6 +1137,7 @@ function parseNamaTugas_(teks, mulai) {
 
 // Memasang ulang rumus Nilai, format, dan border. Kotak centang hanya dipasang di sel baru
 // (baris mulai dariBaris dan kolom mulai dariKolom), karena insertCheckboxes menghapus centang.
+// Kotak centang baru langsung tercentang (default: dikumpulkan).
 function rapikanSheetPengumpulan_(sheet, count, dariBaris, dariKolom) {
   const p = infoPengumpulan_(sheet);
   const jumlahTugas = p.tugasCols.length;
@@ -1144,10 +1145,10 @@ function rapikanSheetPengumpulan_(sheet, count, dariBaris, dariKolom) {
   formatHeader(sheet.getRange(1, 1, 1, p.nilaiCol));
 
   if (jumlahTugas > 0 && dariBaris <= count + 1) {
-    sheet.getRange(dariBaris, KOLOM_SUB_PERTAMA, count + 2 - dariBaris, jumlahTugas).insertCheckboxes();
+    sheet.getRange(dariBaris, KOLOM_SUB_PERTAMA, count + 2 - dariBaris, jumlahTugas).insertCheckboxes().check();
   }
   if (dariKolom && dariKolom < p.nilaiCol) {
-    sheet.getRange(2, dariKolom, count, p.nilaiCol - dariKolom).insertCheckboxes();
+    sheet.getRange(2, dariKolom, count, p.nilaiCol - dariKolom).insertCheckboxes().check();
   }
   if (jumlahTugas > 0) {
     sheet.getRange(2, KOLOM_SUB_PERTAMA, count, jumlahTugas).setHorizontalAlignment("center");
@@ -1229,32 +1230,23 @@ function buatSheetPengumpulan() {
     return;
   }
 
-  const r1 = ui.prompt("Sheet Pengumpulan Tugas", "Nama sheet (contoh: Tugas):", ui.ButtonSet.OK_CANCEL);
-  if (r1.getSelectedButton() !== ui.Button.OK) return;
-  const namaSheet = r1.getResponseText().trim();
+  const tpl = HtmlService.createTemplateFromFile("DialogPengumpulan");
+  tpl.ya = PENGUMPULAN_DEFAULT.ya;
+  tpl.tidak = PENGUMPULAN_DEFAULT.tidak;
+  ui.showModalDialog(tpl.evaluate().setWidth(420).setHeight(330), "Buat Sheet Komponen Tugas");
+}
+
+// Dipanggil dari DialogPengumpulan. Bila sheet sudah ada dan timpa belum true, minta konfirmasi.
+function buatPengumpulanDariDialog(namaSheet, teksTugas, timpa) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const count = jumlahMahasiswa_(ss);
+  namaSheet = String(namaSheet || "").trim();
   let err = cekNamaSheetKomponen_(ss, namaSheet);
-  if (err) {
-    ui.alert(err);
-    return;
-  }
-
-  const r2 = ui.prompt(
-    "Daftar Tugas",
-    "Jumlah tugas (contoh: 5, menjadi Tugas 1 sampai Tugas 5), atau nama tugas dipisah koma "
-      + "(contoh: Laporan 1, Laporan 2). Tugas bisa ditambah nanti.\n\n"
-      + `Tugas yang dicentang bernilai ${PENGUMPULAN_DEFAULT.ya}, yang tidak dicentang ${PENGUMPULAN_DEFAULT.tidak}. `
-      + "Angka ini bisa diubah lewat menu Atur nilai dikumpulkan/tidak.",
-    ui.ButtonSet.OK_CANCEL
-  );
-  if (r2.getSelectedButton() !== ui.Button.OK) return;
-  const tugas = parseNamaTugas_(r2.getResponseText(), 1);
+  if (err) return { ok: false, pesan: err };
+  const tugas = parseNamaTugas_(String(teksTugas || ""), 1);
   err = tugas ? cekNamaSub_(tugas, []) : `Jumlah tugas harus 1–${MAKS_SUB}.`;
-  if (err) {
-    ui.alert(err);
-    return;
-  }
-
-  if (!confirmOverwriteIfExists(ui, ss, namaSheet)) return;
+  if (err) return { ok: false, pesan: err };
+  if (ss.getSheetByName(namaSheet) && !timpa) return { ok: false, konfirmasi: true };
 
   const sheet = recreateSheet(ss, namaSheet);
   const header = ["No.", "NIM", "Nama", ...tugas, JUDUL_NILAI];
@@ -1267,6 +1259,7 @@ function buatSheetPengumpulan() {
   rapikanSheetPengumpulan_(sheet, count, 2);
   pasangTombolPengumpulan_(sheet);
   removeDefaultSheet1(ss);
+  return { ok: true };
 }
 
 // Sheet aktif bila itu sheet pengumpulan; selain itu tampilkan petunjuk dan kembalikan null
@@ -1275,7 +1268,7 @@ function sheetPengumpulanAktif_(ui, ss, judul) {
   if (getExamSheets(ss).some(e => e.sheetName === sheet.getName()) && infoPengumpulan_(sheet)) return sheet;
   ui.alert(
     judul,
-    "Buka dulu sheet pengumpulan tugas (dibuat lewat Pengumpulan tugas → Buat sheet pengumpulan), "
+    "Buka dulu sheet pengumpulan tugas (dibuat lewat Komponen tugas → Buat sheet), "
       + "lalu jalankan menu ini lagi.",
     ui.ButtonSet.OK
   );
@@ -3591,7 +3584,7 @@ function bukaKunciNilai() {
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.14g";
+const VERSION = "v26.12.15a";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();
@@ -3619,4 +3612,5 @@ const RPC_FN_ = {
   getSalinInfo, salinKeKelasBaru,
   getRemedialInfo, simpanRemedial, hapusRemedial,
   getSiakadInfo, isiSiakad, hapusSheetSiakad,
+  buatPengumpulanDariDialog,
 };
