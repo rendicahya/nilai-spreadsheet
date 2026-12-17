@@ -34,6 +34,7 @@ const MENU_SLOT = {
   tambahTugasPengumpulan: 24,
   kunciNilai: 25,
   bukaKunciNilai: 26,
+  aturKeaktifan: 27,
 };
 
 function menuFn_(nama) {
@@ -158,6 +159,7 @@ function m23() { return menu(23); }
 function m24() { return menu(24); }
 function m25() { return menu(25); }
 function m26() { return menu(26); }
+function m27() { return menu(27); }
 
 // Susunan menu sebagai data. Skrip penghubung menyimpannya (lihat dataPembuka) agar menu
 // lengkap bisa langsung dipasang saat spreadsheet dibuka. onOpen sebagai simple trigger
@@ -180,6 +182,7 @@ function menuSpec() {
         "-",
         i("Atur nilai dikumpulkan/tidak", "aturNilaiPengumpulan"),
       ]],
+      i("Keaktifan (nilai tambahan)", "aturKeaktifan"),
       i("Remedial", "showRemedial"),
       i("Impor nilai dari Excel", "showImporNilai"),
       "-",
@@ -304,9 +307,10 @@ const CONFIG = {
 
 function getExamSheets(ss) {
   return ss.getSheets()
+    .filter(sheet => !CONFIG.EXCLUDED_SHEETS.includes(sheet.getName()))
+    .filter(sheet => !sheet.getName().endsWith(CONFIG.KEY_SUFFIX))
+    .filter(sheet => !isKeaktifan_(sheet))
     .map(sheet => sheet.getName())
-    .filter(name => !CONFIG.EXCLUDED_SHEETS.includes(name))
-    .filter(name => !name.endsWith(CONFIG.KEY_SUFFIX))
     .map(name => ({
       sheetName: name,
       label: name.endsWith(CONFIG.ANSWER_SUFFIX)
@@ -524,7 +528,8 @@ function kurangiBarisMahasiswa(ss, jumlahKurang) {
   const jumlahBaru = jumlahLama - jumlahKurang;
   const startRow = jumlahBaru + 2;
 
-  [mahasiswaSheet, ...getExamSheets(ss).map(exam => ss.getSheetByName(exam.sheetName))]
+  [mahasiswaSheet, ...getExamSheets(ss).map(exam => ss.getSheetByName(exam.sheetName)), sheetKeaktifan_(ss)]
+    .filter(Boolean)
     .forEach(sheet => {
       const lastRow = sheet.getLastRow();
       if (lastRow >= startRow) sheet.deleteRows(startRow, lastRow - startRow + 1);
@@ -612,6 +617,9 @@ function tambahMahasiswaKeKomponen(ss, jumlahLama, jumlahTambah, jumlahBaru) {
     if (rem) rapikanRemedial_(sheet, jumlahBaru);
     applyTableBorder(sheet, 1, 1, jumlahBaru + 1, fullLastCol);
   });
+
+  const keaktifan = sheetKeaktifan_(ss);
+  if (keaktifan) rapikanKeaktifan_(keaktifan, jumlahBaru, startRow);
 }
 
 function buatScoreSheet() {
@@ -1397,6 +1405,142 @@ function aturNilaiPengumpulan() {
   ss.toast(`Dicentang = ${ya}, tidak dicentang = ${tidak}.`, judul);
 }
 
+// ===================== Keaktifan (nilai tambahan) =====================
+// Sheet berisi hitungan keaktifan tiap mahasiswa (1, 2, ...), bukan nilai 0–100:
+// No. | NIM | Nama | Keaktifan | Bonus, dengan pengaturan "Poin per keaktifan" di G1:H1.
+// Bonus = jumlah keaktifan × poin per keaktifan, lalu ditambahkan langsung ke Nilai Akhir
+// di Rekap (tetap dibatasi 0–100). Sheet ini bukan komponen berbobot: dikenali lewat
+// metadata, sehingga tidak ikut daftar komponen dan namanya boleh diganti.
+const KEAKTIFAN_KEY = "nilai.keaktifan";
+const KEAKTIFAN_NAMA = "Keaktifan";
+const KEAKTIFAN_POIN_DEFAULT = 1;
+const KEAKTIFAN_COL = 4;        // D: jumlah keaktifan
+const KEAKTIFAN_BONUS_COL = 5;  // E: bonus
+const KEAKTIFAN_POIN_CELL = "H1";
+const JUDUL_BONUS_REKAP = "Bonus Keaktifan";
+
+function isKeaktifan_(sheet) {
+  return sheet.getDeveloperMetadata().some(m => m.getKey() === KEAKTIFAN_KEY);
+}
+
+function sheetKeaktifan_(ss) {
+  return ss.getSheets().find(isKeaktifan_) || null;
+}
+
+// Rumus tanpa pemisah argumen, aman di lokal mana pun
+function rumusBonusKeaktifan_(row) {
+  return `=N(${columnToLetter(KEAKTIFAN_COL)}${row})*$H$1`; // $H$1 = KEAKTIFAN_POIN_CELL
+}
+
+// Memasang rumus, validasi, format, dan border untuk count mahasiswa.
+// Sel keaktifan yang masih kosong mulai baris dariBaris diisi 0.
+function rapikanKeaktifan_(sheet, count, dariBaris) {
+  sheet.getRange(2, 1, count, 3).setFormulas(lokal_(getMahasiswaFormulas(count)));
+
+  const jumlah = sheet.getRange(2, KEAKTIFAN_COL, count, 1);
+  if (dariBaris <= count + 1) {
+    const baru = sheet.getRange(dariBaris, KEAKTIFAN_COL, count + 2 - dariBaris, 1);
+    baru.setValues(baru.getValues().map(([v]) => [v === "" ? 0 : v]));
+  }
+  jumlah
+    .setDataValidation(SpreadsheetApp.newDataValidation()
+      .requireNumberGreaterThanOrEqualTo(0)
+      .setAllowInvalid(false)
+      .setHelpText("Jumlah keaktifan: angka 0 atau lebih (1, 2, 3, ...)")
+      .build())
+    .setNumberFormat("0.##")
+    .setHorizontalAlignment("center");
+
+  const bonus = sheet.getRange(2, KEAKTIFAN_BONUS_COL, count, 1);
+  bonus.setFormulas(lokal_(Array.from({ length: count }, (_, i) => [rumusBonusKeaktifan_(i + 2)])));
+  applyDynamicNumberFormat(bonus);
+
+  sheet.setConditionalFormatRules([
+    SpreadsheetApp.newConditionalFormatRule()
+      .whenNumberGreaterThan(0)
+      .setBackground("#D9EAD3")
+      .setRanges([jumlah])
+      .build(),
+  ]);
+
+  formatHeader(sheet.getRange(1, 1, 1, KEAKTIFAN_BONUS_COL));
+  applyTableBorder(sheet, 1, 1, count + 1, KEAKTIFAN_BONUS_COL);
+}
+
+function bacaPoinKeaktifan_(sheet) {
+  const v = sheet.getRange(KEAKTIFAN_POIN_CELL).getValue();
+  return typeof v === "number" ? v : KEAKTIFAN_POIN_DEFAULT;
+}
+
+function aturKeaktifan() {
+  const ui = SpreadsheetApp.getUi();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const judul = "Keaktifan (Nilai Tambahan)";
+  const count = jumlahMahasiswa_(ss);
+
+  if (!ss.getSheetByName(CONFIG.MAHASISWA_SHEET)) {
+    ui.alert(`Sheet "${CONFIG.MAHASISWA_SHEET}" tidak ditemukan. Buat daftar mahasiswa terlebih dahulu.`);
+    return;
+  }
+  if (count <= 0) {
+    ui.alert("Data mahasiswa kosong.");
+    return;
+  }
+
+  const ada = sheetKeaktifan_(ss);
+  const poinLama = ada ? bacaPoinKeaktifan_(ada) : KEAKTIFAN_POIN_DEFAULT;
+  const r = ui.prompt(
+    judul,
+    (ada
+      ? `Sheet "${ada.getName()}" sudah ada. `
+      : "Isi jumlah keaktifan tiap mahasiswa (1, 2, 3, ...) di sheet yang akan dibuat. ")
+      + "Bonus = jumlah keaktifan × poin per keaktifan, ditambahkan langsung ke Nilai Akhir di Rekap (maks. 100).\n\n"
+      + `Poin per keaktifan (saat ini ${poinLama}). Kosongkan bila tidak diubah:`,
+    ui.ButtonSet.OK_CANCEL
+  );
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+
+  const s = r.getResponseText().trim();
+  const poin = s === "" ? poinLama : parseNilai(s);
+  if (poin === null || poin < 0 || poin > 100) {
+    ui.alert("Poin per keaktifan harus angka antara 0 dan 100.");
+    return;
+  }
+
+  let sheet = ada;
+  if (!sheet) {
+    if (!confirmOverwriteIfExists(ui, ss, KEAKTIFAN_NAMA)) return;
+    sheet = recreateSheet(ss, KEAKTIFAN_NAMA);
+    sheet.addDeveloperMetadata(KEAKTIFAN_KEY, "1");
+    sheet.getRange(1, 1, 1, KEAKTIFAN_BONUS_COL).setValues([["No.", "NIM", "Nama", "Keaktifan", "Bonus"]]);
+    sheet.getRange("G1").setValue("Poin per keaktifan").setFontWeight("bold");
+    rapikanKeaktifan_(sheet, count, 2);
+    setColumnWidths(sheet, [
+      CONFIG.COLUMN_WIDTHS.NO,
+      CONFIG.COLUMN_WIDTHS.NIM,
+      CONFIG.COLUMN_WIDTHS.NAMA,
+      CONFIG.COLUMN_WIDTHS.SCORE,
+      CONFIG.COLUMN_WIDTHS.SCORE,
+    ]);
+    sesuaikanLebarKolom_(sheet, 7, 120);
+    sheet.setFrozenRows(1);
+    removeDefaultSheet1(ss);
+  }
+
+  sheet.getRange(KEAKTIFAN_POIN_CELL)
+    .setValue(poin)
+    .setBackground("#FEF9E7")
+    .setHorizontalAlignment("center")
+    .setBorder(true, true, true, true, false, false)
+    .setNote("Bisa diubah langsung: poin bonus untuk setiap 1 keaktifan.");
+  sheet.activate();
+
+  ss.toast(
+    `Bonus = keaktifan × ${poin}. Jalankan "Perbarui rekap" agar bonus masuk ke Nilai Akhir.`,
+    judul, 8
+  );
+}
+
 function buatTestSheet() {
   const ui = SpreadsheetApp.getUi();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -1942,13 +2086,14 @@ function buatDistributionSheet(sheet, examSheets, mahasiswaCount, batasLulus) {
   const tata = tataDistribusi_();
   const n = examSheets.length;
 
-  // Kolom di sheet Rekap: komponen mulai D, lalu Nilai Akhir dan Nilai Huruf
+  // Kolom di sheet Rekap: komponen mulai D, [Bonus Keaktifan], lalu Nilai Akhir dan Nilai Huruf
   const rekapKolom = col => {
     const L = columnToLetter(col);
     return `${CONFIG.SUMMARY_SHEET}!$${L}$2:$${L}$${mahasiswaCount + 1}`;
   };
-  const akhir = rekapKolom(4 + n);
-  const huruf = rekapKolom(5 + n);
+  const finalCol = kolomAkhirRekap_(SpreadsheetApp.getActiveSpreadsheet(), n);
+  const akhir = rekapKolom(finalCol);
+  const huruf = rekapKolom(finalCol + 1);
   const batasCell = `$B$${tata.batas}`;
   const minLulus = `INDEX(${CONFIG.GRADE_SHEET}!$A:$A,MATCH(${batasCell},${CONFIG.GRADE_SHEET}!$C:$C,0))`;
 
@@ -2080,20 +2225,28 @@ function buatDistributionSheet(sheet, examSheets, mahasiswaCount, batasLulus) {
   grafik("Rata-rata per Komponen", sheet.getRange(k0, 1, baris.length + 1, 2), 17, Charts.ChartType.BAR);
 }
 
+// Kolom Nilai Akhir di Rekap: sesudah kolom komponen, dan sesudah kolom Bonus Keaktifan bila ada
+function kolomAkhirRekap_(ss, jumlahKomponen) {
+  return 4 + jumlahKomponen + (sheetKeaktifan_(ss) ? 1 : 0);
+}
+
 function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
+  const keaktifan = sheetKeaktifan_(SpreadsheetApp.getActiveSpreadsheet());
   const headers = [
     "No.",
     "NIM",
     "Nama",
     ...examSheets.map(exam => exam.label),
+    ...(keaktifan ? [JUDUL_BONUS_REKAP] : []),
     "Nilai Akhir",
     "Nilai Huruf"
   ];
 
   const firstExamCol = 4;
   const lastExamCol = firstExamCol + examSheets.length - 1;
-  const finalCol = lastExamCol + 1;
-  const gradeCol = lastExamCol + 2;
+  const bonusCol = keaktifan ? lastExamCol + 1 : null;
+  const finalCol = (bonusCol || lastExamCol) + 1;
+  const gradeCol = finalCol + 1;
   const minRow = mahasiswaCount + 2;
   const avgRow = mahasiswaCount + 3;
   const medianRow = mahasiswaCount + 4;
@@ -2174,6 +2327,20 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
       .setValue(0);
   });
 
+  // Bonus keaktifan: diambil dari kolom Bonus sheet Keaktifan (baris sejajar dengan Mahasiswa)
+  if (bonusCol) {
+    const bonusLetter = columnToLetter(bonusCol);
+    const ref = refSheet_(keaktifan.getName());
+    const bonusLetterSumber = columnToLetter(KEAKTIFAN_BONUS_COL);
+    sheet.getRange(2, bonusCol, mahasiswaCount, 1).setFormulas(lokal_(
+      Array.from({ length: mahasiswaCount }, (_, i) => [`=N(${ref}!${bonusLetterSumber}${i + 2})`])
+    ));
+    const rg = `${bonusLetter}2:${bonusLetter}${mahasiswaCount + 1}`;
+    [[minRow, "MIN"], [avgRow, "AVERAGE"], [medianRow, "MEDIAN"], [maxRow, "MAX"], [stdRow, "STDEV"]]
+      .forEach(([row, fn]) => sheet.getRange(row, bonusCol).setFormula(lokal_(`=${fn}(${rg})`)));
+    sheet.getRange(2, bonusCol, mahasiswaCount, 1).setFontColor("#1E8C45");
+  }
+
   const finalLetter = columnToLetter(finalCol);
   const finalAdjustCell = `${finalLetter}${adjustRow}`;
   const finalFormulas = [];
@@ -2183,9 +2350,10 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
     const scoreRange =
       `${columnToLetter(firstExamCol)}${row}:` +
       `${columnToLetter(lastExamCol)}${row}`;
+    const bonus = bonusCol ? ` + ${columnToLetter(bonusCol)}${row}` : "";
 
     finalFormulas.push([
-      `=MIN(100,MAX(0,SUMPRODUCT(${scoreRange},TRANSPOSE(Bobot!C2:C${examSheets.length + 1}))/100 + ${finalAdjustCell}))`
+      `=MIN(100,MAX(0,SUMPRODUCT(${scoreRange},TRANSPOSE(Bobot!C2:C${examSheets.length + 1}))/100${bonus} + ${finalAdjustCell}))`
     ]);
 
     gradeFormulas.push([
@@ -2238,12 +2406,16 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
     "E":  "#F4CCCC"
   };
 
-  const avgColorRange = sheet.getRange(avgRow, firstExamCol, 1, finalCol - firstExamCol + 1);
+  // Rata-rata komponen dan Nilai Akhir diwarnai; rata-rata bonus (bukan skala 0–100) tidak
+  const avgColorRanges = [
+    sheet.getRange(avgRow, firstExamCol, 1, examSheets.length),
+    sheet.getRange(avgRow, finalCol),
+  ];
   const avgColorRule = SpreadsheetApp.newConditionalFormatRule()
     .setGradientMinpointWithValue("#F4CCCC", SpreadsheetApp.InterpolationType.NUMBER, "0")
     .setGradientMidpointWithValue("#FFF2CC", SpreadsheetApp.InterpolationType.NUMBER, "50")
     .setGradientMaxpointWithValue("#D9EAD3", SpreadsheetApp.InterpolationType.NUMBER, "100")
-    .setRanges([avgColorRange])
+    .setRanges(avgColorRanges)
     .build();
 
   const gradeRange = sheet.getRange(2, gradeCol, mahasiswaCount, 1);
@@ -3323,6 +3495,20 @@ function periksaData() {
     }
   });
 
+  const keaktifan = sheetKeaktifan_(ss);
+  if (keaktifan) {
+    const nama = keaktifan.getName();
+    if (keaktifan.getLastRow() - 1 < count) {
+      masalah.push(`${nama}: jumlah baris lebih sedikit dari jumlah mahasiswa (${count})`);
+    } else {
+      const salah = [];
+      keaktifan.getRange(2, KEAKTIFAN_COL, count, 1).getValues().forEach(([v], i) => {
+        if (v !== "" && (typeof v !== "number" || v < 0)) salah.push(i + 2);
+      });
+      if (salah.length) masalah.push(`${nama}: jumlah keaktifan bukan angka ≥ 0 di baris ${ringkasBaris(salah)}`);
+    }
+  }
+
   if (masalah.length === 0) {
     ui.alert("Periksa Data", "Tidak ditemukan masalah.", ui.ButtonSet.OK);
     return;
@@ -3399,6 +3585,11 @@ function salinKeKelasBaru(opts) {
       else sheet.getRange(2, lastCol, lastRow - 1, 1).clearContent();
     }
   });
+
+  const keaktifan = sheetKeaktifan_(baru);
+  if (keaktifan && keaktifan.getLastRow() >= 2) {
+    keaktifan.getRange(2, KEAKTIFAN_COL, keaktifan.getLastRow() - 1, 1).setValue(0);
+  }
 
   if (!opts.pertahankanKunci) {
     baru.getSheets()
@@ -3581,7 +3772,7 @@ function bukaKunciNilai() {
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.15b";
+const VERSION = "v26.12.17";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();
@@ -3600,6 +3791,7 @@ const MENU_FN_ = {
   resetRekap, resetSemua, periksaData, showSalinKelas, showPanduan, infoVersi,
   tambahSubkomponen, showRemedial, showIsiSiakad, buatSheetPengumpulan, centangSemua,
   kosongkanCentang, aturNilaiPengumpulan, tambahTugasPengumpulan, kunciNilai, bukaKunciNilai,
+  aturKeaktifan,
 };
 
 const RPC_FN_ = {

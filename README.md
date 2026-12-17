@@ -87,6 +87,7 @@ Panduan yang sama, lengkap dengan status bobot saat ini, bisa dibuka dari *Nilai
 | **Komponen nilai → Tambah subkomponen** | Menambah subkomponen (mis. Tugas 1, Tugas 2) ke *sheet* nilai yang sedang dibuka |
 | **Komponen nilai → Buat ujian pilihan ganda** | *Sheet* Kunci dan Jawaban, nilai dihitung otomatis |
 | **Komponen nilai → Komponen tugas** | *Sheet* tugas berkotak centang (dikumpulkan/tidak), tombol centang/kosongkan semua, tambah tugas, atur nilai |
+| **Komponen nilai → Keaktifan (nilai tambahan)** | *Sheet* Keaktifan: hitungan keaktifan per mahasiswa, bonusnya ditambahkan ke Nilai Akhir |
 | **Komponen nilai → Remedial** | Kolom Remedial dan Nilai Akhir (nilai terbaik atau rata-rata) untuk komponen yang dipilih |
 | **Komponen nilai → Impor nilai dari Excel** | Impor nilai, dicocokkan per NIM |
 | **Komponen nilai → Hapus komponen** | Menghapus komponen (pasangan Kunci ikut terhapus) |
@@ -142,8 +143,18 @@ Untuk tugas yang hanya dicek dikumpulkan atau tidak, tanpa menilai isinya.
 
 - *Buat sheet*: dalam satu dialog, masukkan nama *sheet* dan jumlah tugas (mis. `5`, menjadi Tugas 1–5) atau nama tugas dipisah koma. Susunannya: No., NIM, Nama, satu kolom kotak centang per tugas, lalu Nilai.
 - Nilai = rata-rata semua tugas; tugas yang dicentang bernilai 100 dan yang tidak 0. Kedua angka bisa diubah lewat *Atur nilai dikumpulkan/tidak* (mis. tidak mengumpulkan = 40).
-- Tombol **Centang semua** dan **Kosongkan semua** dipasang di kanan tabel (juga tersedia di menu). Klik dulu satu sel di kolom tugas yang dimaksud, lalu klik tombolnya; seluruh kolom itu berubah untuk semua mahasiswa. Bila tidak ada kolom tugas yang dipilih, Anda ditanya apakah semua tugas diubah. Beberapa sel sekaligus juga bisa dicentang dengan memilihnya lalu menekan Spasi.
+- Tombol **Centang semua** dan **Kosongkan semua** dipasang di kanan tabel. Klik dulu satu sel di kolom tugas yang dimaksud, lalu klik tombolnya; seluruh kolom itu berubah untuk semua mahasiswa. Bila tidak ada kolom tugas yang dipilih, Anda ditanya apakah semua tugas diubah. Beberapa sel sekaligus juga bisa dicentang dengan memilihnya lalu menekan Spasi.
 - *Tambah tugas* menambah kolom tugas baru tanpa mengubah centang yang sudah ada.
+
+### Keaktifan (nilai tambahan)
+
+Untuk nilai tambahan berupa hitungan (berapa kali mahasiswa aktif), bukan nilai 0–100.
+
+- *Sheet* **Keaktifan**: No., NIM, Nama, **Keaktifan** (jumlah, diisi 0, 1, 2, ...), dan **Bonus** = keaktifan × poin per keaktifan.
+- **Poin per keaktifan** ada di sel kuning H1 (bawaan 1). Bisa diubah langsung atau lewat menu yang sama.
+- Bonus ditambahkan langsung ke Nilai Akhir: Σ(nilai komponen × bobot) / 100 + bonus + *adjust*, tetap dibatasi 0–100. Keaktifan tidak punya bobot dan tidak muncul di daftar komponen rekap.
+- Rekap mendapat kolom **Bonus Keaktifan** sebelum Nilai Akhir. Jalankan *Perbarui rekap* setelah *sheet* ini dibuat.
+- *Sheet* dikenali lewat metadata, jadi namanya boleh diganti. Ikut bertambah saat *Tambah mahasiswa*, dan dikosongkan (0) saat *Salin struktur ke kelas baru*.
 
 ### Remedial
 
@@ -175,7 +186,7 @@ Titik dan koma sama-sama dibaca sebagai tanda desimal (`7.25` = `7,25`). Nilai d
 - Komponen baru ditaruh di akhir dan tercentang, **kecuali namanya berawalan `#`** (mis. `#Kuis latihan`). Komponen seperti ini tidak ikut rekap sampai Anda mencentangnya sendiri. Menambah atau membuang awalan `#` lewat menu *Ganti nama* mengembalikan centangnya ke aturan ini.
 - Sebelum rekap dibuat, muncul peringatan bila ada nilai yang belum diisi. Nilai kosong dihitung 0.
 
-Nilai akhir = Σ(nilai komponen × bobot) / 100 + *adjust*, dibatasi 0–100.
+Nilai akhir = Σ(nilai komponen × bobot) / 100 + bonus keaktifan (bila ada) + *adjust*, dibatasi 0–100.
 
 *Sheet* yang dibuat:
 
@@ -251,6 +262,7 @@ Membuat salinan *spreadsheet* di *folder* yang sama, termasuk *script*-nya, sehi
 | `<nama>` | Buat *sheet* pengumpulan | No., NIM, Nama, kotak centang per tugas, Nilai, [Remedial, Nilai Akhir] |
 | `<nama>: Kunci` | Buat ujian pilihan ganda | Kunci jawaban per kode soal |
 | `<nama>: Jawaban` | Buat ujian pilihan ganda | Kode soal, jawaban, nilai otomatis |
+| Keaktifan | Keaktifan (nilai tambahan) | No., NIM, Nama, Keaktifan, Bonus; poin per keaktifan di H1 |
 | Impor | Impor nilai dari Excel | Data tempelan sementara |
 | SIAKAD | Isi nilai ke format SIAKAD | Isi file xlsx SIAKAD yang ditempel, lalu diisi nilai |
 | Bobot | Buat rekap | Bobot per komponen |
