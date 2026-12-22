@@ -1886,12 +1886,14 @@ function buatSummaryDariPilihan(pilihan) {
 
   const batasLulus = bacaBatasLulus_(ss);
   const adjustLama = bacaAdjustRekap_(ss);
+  const bobotLama = bacaBobotLama_(ss);
   const weightsSheet = recreateSheet(ss, CONFIG.WEIGHTS_SHEET);
   const gradeSheet = recreateSheet(ss, CONFIG.GRADE_SHEET);
   const summarySheet = recreateSheet(ss, CONFIG.SUMMARY_SHEET);
   const distributionSheet = recreateSheet(ss, CONFIG.DISTRIBUTION_SHEET);
 
   buatWeightsSheet(weightsSheet, examSheets);
+  kembalikanBobot_(weightsSheet, examSheets, bobotLama);
   buatGradeSheet(gradeSheet);
   buatSummarySheet(summarySheet, examSheets, mahasiswaCount);
   kembalikanAdjustRekap_(summarySheet, adjustLama);
@@ -1900,7 +1902,9 @@ function buatSummaryDariPilihan(pilihan) {
   proteksiSheetSistem(ss);
   removeDefaultSheet1(ss);
 
-  ui.alert(`Sheet "${CONFIG.WEIGHTS_SHEET}" telah dibuat. Isi bobot hingga totalnya 100%, lalu jalankan "Perbarui rekap".`);
+  ui.alert(Object.keys(bobotLama).length
+    ? `Bobot yang sudah diisi sebelumnya dipertahankan. Periksa sheet "${CONFIG.WEIGHTS_SHEET}" (total harus 100%), lalu jalankan "Perbarui rekap".`
+    : `Sheet "${CONFIG.WEIGHTS_SHEET}" telah dibuat. Isi bobot hingga totalnya 100%, lalu jalankan "Perbarui rekap".`);
 }
 
 function perbaruiRekap() {
@@ -1930,25 +1934,10 @@ function perbaruiRekap() {
 
   if (!validasiSebelumRekap(ss, ui, examSheets, mahasiswaCount)) return;
 
-  // Simpan bobot yang sudah diisi sebelumnya
-  const bobotLama = weightsSheet
-    .getRange(2, 2, weightsSheet.getLastRow() - 2, 2)
-    .getValues();
-
-  const bobotMap = {};
-  bobotLama.forEach(([label, bobot]) => {
-    if (label !== "") bobotMap[label] = bobot;
-  });
-
+  const bobotLama = bacaBobotLama_(ss);
   const weightsSheetBaru = recreateSheet(ss, CONFIG.WEIGHTS_SHEET);
   buatWeightsSheet(weightsSheetBaru, examSheets);
-
-  // Kembalikan bobot lama berdasarkan label
-  examSheets.forEach((exam, i) => {
-    if (bobotMap[exam.label] !== undefined) {
-      weightsSheetBaru.getRange(i + 2, 3).setValue(bobotMap[exam.label]);
-    }
-  });
+  kembalikanBobot_(weightsSheetBaru, examSheets, bobotLama);
 
   SpreadsheetApp.flush();
 
@@ -2019,6 +2008,27 @@ function proteksiSheetSistem(ss) {
     protection.setWarningOnly(true);
     protection.setDescription(`Sheet sistem — edit dengan hati-hati`);
   });
+}
+
+// Bobot yang sudah diisi di sheet Bobot, dipetakan per label komponen.
+function bacaBobotLama_(ss) {
+  const sheet = ss.getSheetByName(CONFIG.WEIGHTS_SHEET);
+  const peta = {};
+  if (!sheet || sheet.getLastRow() < 3) return peta;
+  sheet.getRange(2, 2, sheet.getLastRow() - 2, 2).getValues()
+    .forEach(([label, bobot]) => {
+      label = String(label).trim();
+      if (label && label !== "Total" && bobot !== "" && bobot !== null) peta[label] = bobot;
+    });
+  return peta;
+}
+
+function kembalikanBobot_(sheet, examSheets, bobotLama) {
+  const nilai = examSheets.map(exam =>
+    [bobotLama[exam.label] !== undefined ? bobotLama[exam.label] : ""]);
+  if (nilai.some(([v]) => v !== "")) {
+    sheet.getRange(2, 3, nilai.length, 1).setValues(nilai);
+  }
 }
 
 function buatWeightsSheet(sheet, examSheets) {
