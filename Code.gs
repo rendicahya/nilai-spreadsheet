@@ -3276,6 +3276,9 @@ function tebakSumberSiakad_(judul, sumber) {
   const persis = sumber.find(s => s.label.trim().toLowerCase() === j);
   if (persis) return persis.id;
   const cari = label => (sumber.find(s => s.label === label) || {}).id;
+  // SIADO: NA = nilai akhir (angka), NH = nilai huruf
+  if (/^nh$/.test(j)) return cari(LABEL_NILAI_HURUF);
+  if (/^na$/.test(j)) return cari(LABEL_NILAI_AKHIR);
   if (/huruf|grade/.test(j)) return cari(LABEL_NILAI_HURUF);
   if (/angka|akhir|total|^nilai$|^score$|^skor$/.test(j)) return cari(LABEL_NILAI_AKHIR);
   return null;

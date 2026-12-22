@@ -216,7 +216,7 @@ Mengekspor Rekap dan Distribusi sebagai PDF *landscape* ke *folder* Google Drive
 3. Salin seluruh isi file xlsx (Ctrl+A, Ctrl+C) dan tempel ke *sheet* SIADO mulai sel A1 dengan Ctrl+Shift+V.
 4. Jalankan menu yang sama lagi. Dialog menampilkan:
    - Kolom NIM dan baris judul yang dikenali otomatis, NIM di file yang tidak terdaftar, dan mahasiswa yang tidak ada di file.
-   - Daftar kolom file SIADO, masing-masing bisa diisi dengan Nilai Akhir, Nilai Huruf, atau nilai komponen tertentu. Kolom berjudul seperti "Nilai Angka" atau "Nilai Huruf" sudah ditebak.
+   - Daftar kolom file SIADO, masing-masing bisa diisi dengan Nilai Akhir, Nilai Huruf, atau nilai komponen tertentu. Kolom **NA** otomatis dipasangkan dengan Nilai Akhir (angka) dan **NH** dengan Nilai Huruf (A–E). Kolom berjudul seperti "Nilai Angka" atau "Nilai Huruf" juga sudah ditebak.
    - Pembulatan (apa adanya, bulat, 1 atau 2 desimal) dan pilihan menimpa isi yang sudah ada.
 5. Klik *Isi nilai*. Salin kolom yang sudah terisi dan tempel sebagai nilai ke sel yang sama di file xlsx, simpan, lalu unggah ke SIADO.
 
