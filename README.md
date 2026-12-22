@@ -218,6 +218,7 @@ Mengekspor Rekap dan Distribusi sebagai PDF *landscape* ke *folder* Google Drive
    - Kolom NIM dan baris judul yang dikenali otomatis, NIM di file yang tidak terdaftar, dan mahasiswa yang tidak ada di file.
    - Daftar kolom file SIADO, masing-masing bisa diisi dengan Nilai Akhir, Nilai Huruf, atau nilai komponen tertentu. Pasangannya dipilih otomatis dari judul kolom (mis. **NA** → Nilai Akhir, **NH** → Nilai Huruf, "Nilai UTS" → UTS; tiap kolom Rekap dipakai sekali), sehingga dialog cukup menampilkan ringkasan dengan tautan *Ubah pilihan kolom*. Kalau tidak ada judul yang cocok, tabel pilihan langsung ditampilkan untuk diisi sendiri.
    - Pembulatan (apa adanya, bulat, 1 atau 2 desimal) dan pilihan menimpa isi yang sudah ada.
+   - Bila ada bonus keaktifan dan kolom komponen ikut diisi: pilihan *Masukkan bonus keaktifan ke nilai komponen* (tercentang). SIADO menghitung nilai akhir sendiri dari komponen tanpa keaktifan, jadi bonus tiap mahasiswa disebar ke komponen yang diisi (dinaikkan sama rata, maks. 100, sisanya dialihkan ke komponen lain) sehingga Σ bobot × komponen di SIADO = Nilai Akhir di Rekap. Bobot di SIADO harus sama dengan sheet Bobot.
 5. Klik *Isi nilai*. Salin kolom yang sudah terisi dan tempel sebagai nilai ke sel yang sama di file xlsx, simpan, lalu unggah ke SIADO.
 
 Hanya baris mahasiswa yang NIM-nya terdaftar yang diisi; baris judul dan baris lain tidak diubah. Bila daftar mahasiswa berubah setelah rekap dibuat, jalankan *Perbarui rekap* dulu.

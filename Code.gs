@@ -3367,6 +3367,11 @@ function getSiakadInfo() {
     tidakAdaDiSiakad: a.tidakAdaDiSiakad,
     rekapSesuai,
     peringatan,
+    adaBonus: sumber.some(s => s.label === JUDUL_BONUS_REKAP),
+    komponenBerbobot: (() => {
+      const { komponen } = komponenRekap_(ss, sumber);
+      return Object.keys(komponen).filter(id => komponen[id] > 0).map(Number);
+    })(),
   };
 }
 
@@ -3402,6 +3407,10 @@ function isiSiakad(opts) {
   const rekap = ss.getSheetByName(CONFIG.SUMMARY_SHEET);
   const nilaiRekap = rekap.getRange(2, 1, count, rekap.getLastColumn()).getValues();
 
+  const bonus = opts.bonusKeKomponen ? sebarBonusKeKomponen_(ss, sumber, peta, nilaiRekap, a.baris) : null;
+  const nilaiDari = (idx, id) => (bonus && bonus.nilai[idx] && bonus.nilai[idx][id] !== undefined)
+    ? bonus.nilai[idx][id] : nilaiRekap[idx][id];
+
   const awal = Math.min(...a.baris.map(b => b.row));
   const akhir = Math.max(...a.baris.map(b => b.row));
   const tinggi = akhir - awal + 1;
@@ -3419,7 +3428,7 @@ function isiSiakad(opts) {
         dilewati++;
         return;
       }
-      baru[i][0] = bulat(nilaiRekap[b.idx][p.sumber.id]);
+      baru[i][0] = bulat(nilaiDari(b.idx, p.sumber.id));
       ditulis++;
     });
 
@@ -3437,7 +3446,65 @@ function isiSiakad(opts) {
     barisAkhir: akhir + 1,
     tidakTerdaftar: a.tidakTerdaftar.length,
     tidakAdaDiSiakad: a.tidakAdaDiSiakad.length,
+    bonus: bonus ? { komponen: bonus.komponen, mahasiswa: bonus.mahasiswa, tersisa: bonus.tersisa } : null,
   };
+}
+
+// Kolom Rekap yang merupakan komponen penilaian (id = indeks kolom Rekap) beserta bobotnya
+function komponenRekap_(ss, sumber) {
+  const idBonus = (sumber.find(s => s.label === JUDUL_BONUS_REKAP) || {}).id;
+  const idAkhir = sumber.find(s => s.label === LABEL_NILAI_AKHIR).id;
+  const akhirKomponen = idBonus !== undefined ? idBonus : idAkhir;
+  const weights = ss.getSheetByName(CONFIG.WEIGHTS_SHEET);
+  const n = akhirKomponen - 3;
+  const bobot = weights && n > 0 ? weights.getRange(2, 3, n, 1).getValues().map(r => Number(r[0]) || 0) : [];
+  const komponen = {};
+  sumber.forEach(s => {
+    if (s.id >= 3 && s.id < akhirKomponen) komponen[s.id] = bobot[s.id - 3] || 0;
+  });
+  return { idBonus, komponen };
+}
+
+// SIADO menghitung nilai akhirnya sendiri dari komponen (tanpa keaktifan). Agar bonus tetap terhitung,
+// bonus tiap mahasiswa disebar ke komponen yang diisi: tiap komponen dinaikkan sama rata d poin sehingga
+// Σ bobot × d = bonus. Komponen yang mentok di 100 dikunci dan sisanya dibagi ke komponen lain.
+function sebarBonusKeKomponen_(ss, sumber, peta, nilaiRekap, baris) {
+  const { idBonus, komponen } = komponenRekap_(ss, sumber);
+  if (idBonus === undefined) return null;
+  const ids = [...new Set(peta.map(p => p.sumber.id))].filter(id => komponen[id] > 0);
+  if (!ids.length) return null;
+
+  const nilai = {};
+  let mahasiswa = 0;
+  let tersisa = 0;
+  baris.forEach(b => {
+    const r = nilaiRekap[b.idx];
+    let sisa = Number(r[idBonus]) || 0;
+    if (sisa <= 0) return;
+    const v = {};
+    ids.forEach(id => { v[id] = Number(r[id]) || 0; });
+    let terbuka = ids.filter(id => v[id] < 100);
+    while (sisa > 1e-9 && terbuka.length) {
+      const totalBobot = terbuka.reduce((t, id) => t + komponen[id], 0);
+      const d = sisa * 100 / totalBobot;
+      const mentok = terbuka.filter(id => v[id] + d >= 100);
+      if (!mentok.length) {
+        terbuka.forEach(id => { v[id] += d; });
+        sisa = 0;
+        break;
+      }
+      mentok.forEach(id => {
+        sisa -= (100 - v[id]) * komponen[id] / 100;
+        v[id] = 100;
+      });
+      terbuka = terbuka.filter(id => v[id] < 100);
+    }
+    nilai[b.idx] = v;
+    mahasiswa++;
+    if (sisa > 1e-6) tersisa++;
+  });
+
+  return { nilai, mahasiswa, tersisa, komponen: ids.map(id => sumber.find(s => s.id === id).label) };
 }
 
 function hapusSheetSiakad() {

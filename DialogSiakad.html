@@ -103,6 +103,14 @@
       <label class="check"><input type="checkbox" id="timpa" checked> Timpa isi yang sudah ada</label>
     </div>
 
+    <div id="opsiBonus" style="display:none;margin-bottom:12px;">
+      <label class="check"><input type="checkbox" id="bonusKeKomponen" checked> Masukkan bonus keaktifan ke nilai komponen</label>
+      <div class="muted" style="font-size:11px;margin:3px 0 0 20px;line-height:1.5;">
+        SIADO menghitung nilai akhir sendiri tanpa keaktifan, jadi bonus tiap mahasiswa disebar ke kolom komponen
+        yang diisi (maks. 100) agar nilai akhir SIADO sama dengan Rekap. Pastikan bobot di SIADO sama dengan sheet Bobot.
+      </div>
+    </div>
+
     <p class="error" id="errorMsg"></p>
 
     <div class="actions">
@@ -226,6 +234,10 @@
     }
 
     function perbaruiTombol() {
+      if (info) {
+        var adaKomponen = peta().some(function(p) { return info.komponenBerbobot.indexOf(p.sumber) >= 0; });
+        el('opsiBonus').style.display = info.adaBonus && adaKomponen ? 'block' : 'none';
+      }
       el('btnOk').disabled = !info || !info.rekapSesuai || peta().length === 0;
     }
 
@@ -240,7 +252,8 @@
           el('btnOk').textContent = 'Isi nilai';
           perbaruiTombol();
         })
-        .rpc('isiSiakad', [{ peta: peta(), desimal: Number(el('desimal').value), timpa: el('timpa').checked }]);
+        .rpc('isiSiakad', [{ peta: peta(), desimal: Number(el('desimal').value), timpa: el('timpa').checked,
+          bonusKeKomponen: el('opsiBonus').style.display !== 'none' && el('bonusKeKomponen').checked }]);
     }
 
     function tampilkanHasil(r) {
@@ -250,6 +263,12 @@
           ': ' + x.ditulis + ' baris diisi dengan ' + esc(x.sumber) +
           (x.dilewati ? ', ' + x.dilewati + ' tidak ditimpa' : '') + '</div>';
       });
+      if (r.bonus) {
+        h += '<div class="line ok">✓ Bonus keaktifan ' + r.bonus.mahasiswa + ' mahasiswa dimasukkan ke ' +
+          esc(r.bonus.komponen.join(', ')) + '</div>';
+        if (r.bonus.tersisa) h += '<div class="line warn">' + r.bonus.tersisa +
+          ' mahasiswa: sebagian bonus tidak masuk karena semua komponennya sudah 100.</div>';
+      }
       if (r.tidakTerdaftar) h += '<div class="line warn">' + r.tidakTerdaftar + ' baris dengan NIM tidak terdaftar dibiarkan.</div>';
       if (r.tidakAdaDiSiakad) h += '<div class="line warn">' + r.tidakAdaDiSiakad + ' mahasiswa tidak ada di file SIADO.</div>';
       var kolom = r.hasil.map(function(x) { return x.kolom; }).join(', ');
