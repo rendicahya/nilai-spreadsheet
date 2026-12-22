@@ -95,7 +95,7 @@ Panduan yang sama, lengkap dengan status bobot saat ini, bisa dibuka dari *Nilai
 | **Rekap → Buat rekap** | Memilih komponen, membuat Bobot, Nilai, Rekap, Distribusi |
 | **Rekap → Perbarui rekap** | Memperbarui Rekap dan Distribusi tanpa menghapus bobot |
 | **Rekap → Export PDF** | Rekap dan Distribusi ke PDF di Google Drive |
-| **Rekap → Isi nilai ke format SIAKAD** | Mengisi kolom file xlsx SIAKAD (yang ditempel ke *sheet* SIAKAD) dari Rekap, dicocokkan per NIM |
+| **Rekap → Isi nilai ke format SIADO** | Mengisi kolom file xlsx SIADO (yang ditempel ke *sheet* SIADO) dari Rekap, dicocokkan per NIM |
 | **Reset → Hapus rekap** | Menghapus Bobot, Nilai, Rekap, Distribusi |
 | **Reset → Hapus semua sheet** | Mengembalikan *spreadsheet* ke kondisi awal (tidak bisa dibatalkan) |
 | **Periksa data** | Mencari data yang kosong, ganda, atau tidak valid |
@@ -209,16 +209,16 @@ Nilai akhir = Σ(nilai komponen × bobot) / 100 + bonus keaktifan (bila ada) + *
 
 Mengekspor Rekap dan Distribusi sebagai PDF *landscape* ke *folder* Google Drive yang sama dengan *spreadsheet*. Nama *file* mengikuti nama *spreadsheet*.
 
-### Isi nilai ke format SIAKAD
+### Isi nilai ke format SIADO
 
-1. Unduh file xlsx nilai dari SIAKAD.
-2. Jalankan *Rekap → Isi nilai ke format SIAKAD*. Pada kali pertama, *sheet* **SIAKAD** dibuat dengan format teks.
-3. Salin seluruh isi file xlsx (Ctrl+A, Ctrl+C) dan tempel ke *sheet* SIAKAD mulai sel A1 dengan Ctrl+Shift+V.
+1. Unduh file xlsx nilai dari SIADO.
+2. Jalankan *Rekap → Isi nilai ke format SIADO*. Pada kali pertama, *sheet* **SIADO** dibuat dengan format teks.
+3. Salin seluruh isi file xlsx (Ctrl+A, Ctrl+C) dan tempel ke *sheet* SIADO mulai sel A1 dengan Ctrl+Shift+V.
 4. Jalankan menu yang sama lagi. Dialog menampilkan:
    - Kolom NIM dan baris judul yang dikenali otomatis, NIM di file yang tidak terdaftar, dan mahasiswa yang tidak ada di file.
-   - Daftar kolom file SIAKAD, masing-masing bisa diisi dengan Nilai Akhir, Nilai Huruf, atau nilai komponen tertentu. Kolom berjudul seperti "Nilai Angka" atau "Nilai Huruf" sudah ditebak.
+   - Daftar kolom file SIADO, masing-masing bisa diisi dengan Nilai Akhir, Nilai Huruf, atau nilai komponen tertentu. Kolom berjudul seperti "Nilai Angka" atau "Nilai Huruf" sudah ditebak.
    - Pembulatan (apa adanya, bulat, 1 atau 2 desimal) dan pilihan menimpa isi yang sudah ada.
-5. Klik *Isi nilai*. Salin kolom yang sudah terisi dan tempel sebagai nilai ke sel yang sama di file xlsx, simpan, lalu unggah ke SIAKAD.
+5. Klik *Isi nilai*. Salin kolom yang sudah terisi dan tempel sebagai nilai ke sel yang sama di file xlsx, simpan, lalu unggah ke SIADO.
 
 Hanya baris mahasiswa yang NIM-nya terdaftar yang diisi; baris judul dan baris lain tidak diubah. Bila daftar mahasiswa berubah setelah rekap dibuat, jalankan *Perbarui rekap* dulu.
 
@@ -236,11 +236,11 @@ Penanda merah untuk nilai tidak valid juga dipasang ulang di semua *sheet* nilai
 
 ### Kunci nilai
 
-*Kunci nilai* memproteksi semua *sheet* kecuali Impor dan SIAKAD, agar nilai final tidak berubah tanpa sengaja. *Buka kunci nilai* melepasnya lagi.
+*Kunci nilai* memproteksi semua *sheet* kecuali Impor dan SIADO, agar nilai final tidak berubah tanpa sengaja. *Buka kunci nilai* melepasnya lagi.
 
 - **Mode biasa:** siapa pun yang mengedit, termasuk pemilik, mendapat peringatan dulu dari Google Sheets.
 - **Mode ketat:** ditawarkan bila *spreadsheet* punya editor lain. Editor lain tidak bisa mengedit sama sekali; pemilik dan Anda tetap bisa.
-- Selama terkunci, menu yang mengubah data ditolak. Export PDF, Periksa data, Isi nilai ke format SIAKAD, dan Salin struktur ke kelas baru tetap bisa dipakai.
+- Selama terkunci, menu yang mengubah data ditolak. Export PDF, Periksa data, Isi nilai ke format SIADO, dan Salin struktur ke kelas baru tetap bisa dipakai.
 - Hanya proteksi buatan fitur ini yang dilepas; proteksi buatan sendiri tidak disentuh. Salinan kelas baru tidak ikut terkunci.
 
 ### Salin struktur ke kelas baru
@@ -251,7 +251,7 @@ Membuat salinan *spreadsheet* di *folder* yang sama, termasuk *script*-nya, sehi
 - **Dikosongkan:** semua isian nilai, jawaban, nilai remedial, dan centang pengumpulan tugas.
 - **Daftar mahasiswa:** bisa dikosongkan dengan jumlah baris baru, atau dipertahankan.
 - **Kunci jawaban** pilihan ganda bisa dipertahankan.
-- **Tidak disalin:** Rekap, Distribusi, Impor, dan SIAKAD. Jalankan *Perbarui rekap* di *spreadsheet* baru setelah nilai terisi.
+- **Tidak disalin:** Rekap, Distribusi, Impor, dan SIADO. Jalankan *Perbarui rekap* di *spreadsheet* baru setelah nilai terisi.
 
 ## Sheet yang dibuat
 
@@ -264,7 +264,7 @@ Membuat salinan *spreadsheet* di *folder* yang sama, termasuk *script*-nya, sehi
 | `<nama>: Jawaban` | Buat ujian pilihan ganda | Kode soal, jawaban, nilai otomatis |
 | Keaktifan | Keaktifan (nilai tambahan) | No., NIM, Nama, Keaktifan, Bonus; poin per keaktifan di H1 |
 | Impor | Impor nilai dari Excel | Data tempelan sementara |
-| SIAKAD | Isi nilai ke format SIAKAD | Isi file xlsx SIAKAD yang ditempel, lalu diisi nilai |
+| SIADO | Isi nilai ke format SIADO | Isi file xlsx SIADO yang ditempel, lalu diisi nilai |
 | Bobot | Buat rekap | Bobot per komponen |
 | Nilai | Buat rekap | Batas nilai huruf |
 | Rekap | Buat rekap | Rekap nilai dan statistik |
@@ -290,14 +290,14 @@ Batas nilai huruf bawaan (`CONFIG.GRADE_DATA`) disalin ke *sheet* **Nilai** saat
 ## Struktur repo
 
 ```
-Code.gs             Library NilaiLib: menu, pembuatan sheet, impor, remedial, rekap, SIAKAD, periksa data, salin kelas
+Code.gs             Library NilaiLib: menu, pembuatan sheet, impor, remedial, rekap, SIADO, periksa data, salin kelas
 appsscript.json     Manifes library (runtime V8 dan daftar izin)
 Panduan.html        Panduan di dalam spreadsheet (Nilai → Panduan)
 DialogRekap.html    Dialog pilih dan urutkan komponen rekap
 DialogImpor.html    Dialog impor nilai dari Excel
 DialogSalin.html    Dialog salin struktur ke kelas baru
 DialogRemedial.html Dialog remedial komponen nilai
-DialogSiakad.html   Dialog isi nilai ke format SIAKAD
+DialogSiakad.html   Dialog isi nilai ke format SIADO
 assets/             Gambar tombol Centang semua / Kosongkan semua (diambil dari repo saat dipasang)
 DialogHapus.html    Dialog hapus komponen nilai
 DialogRename.html   Dialog ganti nama komponen nilai

@@ -193,7 +193,7 @@ function menuSpec() {
       i("Buat rekap", "buatSummary"),
       i("Perbarui rekap", "perbaruiRekap"),
       i("Export PDF", "exportPDF"),
-      i("Isi nilai ke format SIAKAD", "showIsiSiakad"),
+      i("Isi nilai ke format SIADO", "showIsiSiakad"),
     ]],
     ["Reset", [
       i("Hapus rekap", "resetRekap"),
@@ -276,8 +276,8 @@ const CONFIG = {
   SUMMARY_SHEET: "Rekap",
   DISTRIBUTION_SHEET: "Distribusi",
   IMPORT_SHEET: "Impor",
-  SIAKAD_SHEET: "SIAKAD",
-  EXCLUDED_SHEETS: ["Home", "Mahasiswa", "Bobot", "Nilai", "Rekap", "Distribusi", "Impor", "SIAKAD"],
+  SIAKAD_SHEET: "SIADO",
+  EXCLUDED_SHEETS: ["Home", "Mahasiswa", "Bobot", "Nilai", "Rekap", "Distribusi", "Impor", "SIADO", "SIAKAD"],
   KEY_SUFFIX: ": Kunci",
   ANSWER_SUFFIX: ": Jawaban",
 
@@ -3134,9 +3134,9 @@ function hapusSheetImpor() {
   if (sheet) ss.deleteSheet(sheet);
 }
 
-// ===================== Isi nilai ke format SIAKAD =====================
-// Isi file xlsx dari SIAKAD ditempel ke sheet SIAKAD, lalu kolom yang dipilih diisi dari Rekap
-// dengan mencocokkan NIM. Hasilnya disalin kembali ke file xlsx untuk diunggah ke SIAKAD.
+// ===================== Isi nilai ke format SIADO =====================
+// Isi file xlsx dari SIADO ditempel ke sheet SIADO, lalu kolom yang dipilih diisi dari Rekap
+// dengan mencocokkan NIM. Hasilnya disalin kembali ke file xlsx untuk diunggah ke SIADO.
 // Baris judul dan baris lain di luar tabel mahasiswa tidak diubah.
 
 const LABEL_NILAI_AKHIR = "Nilai Akhir";
@@ -3161,10 +3161,10 @@ function showIsiSiakad() {
     }
     ss.setActiveSheet(sheet);
     ui.alert(
-      "Sheet SIAKAD Siap",
-      "Buka file xlsx dari SIAKAD, pilih semua isinya (Ctrl+A) lalu salin (Ctrl+C). "
+      "Sheet SIADO Siap",
+      "Buka file xlsx dari SIADO, pilih semua isinya (Ctrl+A) lalu salin (Ctrl+C). "
         + `Tempel ke sheet "${CONFIG.SIAKAD_SHEET}" mulai sel A1 dengan Ctrl+Shift+V (tempel nilai saja).\n\n`
-        + 'Setelah itu jalankan lagi menu "Isi nilai ke format SIAKAD".',
+        + 'Setelah itu jalankan lagi menu "Isi nilai ke format SIADO".',
       ui.ButtonSet.OK
     );
     return;
@@ -3173,10 +3173,10 @@ function showIsiSiakad() {
   const html = HtmlService.createHtmlOutputFromFile("DialogSiakad")
     .setWidth(600)
     .setHeight(640);
-  ui.showModalDialog(html, "Isi Nilai ke Format SIAKAD");
+  ui.showModalDialog(html, "Isi Nilai ke Format SIADO");
 }
 
-// NIM di file SIAKAD yang tidak terdaftar tetap dikenali sebagai baris mahasiswa bila bentuknya
+// NIM di file SIADO yang tidak terdaftar tetap dikenali sebagai baris mahasiswa bila bentuknya
 // seperti NIM (huruf/angka tanpa spasi, minimal 6 karakter, ada angkanya)
 function miripNIM_(nim) {
   return /^[0-9A-Z]{6,}$/.test(nim) && /\d{4,}/.test(nim);
@@ -3714,9 +3714,9 @@ function kunciNilai() {
   try { saya = Session.getEffectiveUser().getEmail(); } catch (e) { /* tanpa izin email */ }
   const adaEditorLain = ss.getEditors().length > 1;
 
-  const umum = "Semua sheet akan dikunci (kecuali sheet Impor dan SIAKAD). Selama terkunci, "
+  const umum = "Semua sheet akan dikunci (kecuali sheet Impor dan SIADO). Selama terkunci, "
     + "menu yang mengubah data tidak bisa dipakai. Export PDF, Periksa data, dan Isi nilai ke "
-    + "format SIAKAD tetap bisa.";
+    + "format SIADO tetap bisa.";
 
   let ketat = false;
   if (adaEditorLain) {
