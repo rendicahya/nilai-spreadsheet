@@ -1885,6 +1885,7 @@ function buatSummaryDariPilihan(pilihan) {
   }
 
   const batasLulus = bacaBatasLulus_(ss);
+  const adjustLama = bacaAdjustRekap_(ss);
   const weightsSheet = recreateSheet(ss, CONFIG.WEIGHTS_SHEET);
   const gradeSheet = recreateSheet(ss, CONFIG.GRADE_SHEET);
   const summarySheet = recreateSheet(ss, CONFIG.SUMMARY_SHEET);
@@ -1893,6 +1894,7 @@ function buatSummaryDariPilihan(pilihan) {
   buatWeightsSheet(weightsSheet, examSheets);
   buatGradeSheet(gradeSheet);
   buatSummarySheet(summarySheet, examSheets, mahasiswaCount);
+  kembalikanAdjustRekap_(summarySheet, adjustLama);
   buatDistributionSheet(distributionSheet, examSheets, mahasiswaCount, batasLulus);
 
   proteksiSheetSistem(ss);
@@ -1961,10 +1963,12 @@ function perbaruiRekap() {
   }
 
   const batasLulus = bacaBatasLulus_(ss);
+  const adjustLama = bacaAdjustRekap_(ss);
   const summarySheet = recreateSheet(ss, CONFIG.SUMMARY_SHEET);
   const distributionSheet = recreateSheet(ss, CONFIG.DISTRIBUTION_SHEET);
 
   buatSummarySheet(summarySheet, examSheets, mahasiswaCount);
+  kembalikanAdjustRekap_(summarySheet, adjustLama);
   buatDistributionSheet(distributionSheet, examSheets, mahasiswaCount, batasLulus);
 
   proteksiSheetSistem(ss);
@@ -2249,6 +2253,33 @@ function buatDistributionSheet(sheet, examSheets, mahasiswaCount, batasLulus) {
 // Kolom Nilai Akhir di Rekap: sesudah kolom komponen, dan sesudah kolom Bonus Keaktifan bila ada
 function kolomAkhirRekap_(ss, jumlahKomponen) {
   return 4 + jumlahKomponen + (sheetKeaktifan_(ss) ? 1 : 0);
+}
+
+// Nilai baris Adjust di Rekap lama, per judul kolom (komponen dan Nilai Akhir)
+function bacaAdjustRekap_(ss) {
+  const rekap = ss.getSheetByName(CONFIG.SUMMARY_SHEET);
+  if (!rekap || rekap.getLastRow() < 2 || rekap.getLastColumn() < 4) return {};
+  const data = rekap.getDataRange().getValues();
+  const baris = data.findIndex(r => String(r[2]).trim() === "Adjust");
+  if (baris < 1) return {};
+  const hasil = {};
+  data[0].forEach((judul, c) => {
+    const v = data[baris][c];
+    if (c >= 3 && judul !== "" && typeof v === "number" && v !== 0) hasil[String(judul)] = v;
+  });
+  return hasil;
+}
+
+function kembalikanAdjustRekap_(sheet, adjustLama) {
+  if (!Object.keys(adjustLama).length) return;
+  const data = sheet.getDataRange().getValues();
+  const baris = data.findIndex(r => String(r[2]).trim() === "Adjust");
+  if (baris < 1) return;
+  data[0].forEach((judul, c) => {
+    if (c >= 3 && adjustLama[String(judul)] !== undefined) {
+      sheet.getRange(baris + 1, c + 1).setValue(adjustLama[String(judul)]);
+    }
+  });
 }
 
 function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
