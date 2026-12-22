@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; font-size: 13px; color: #202124; padding: 20px; }
+    label { display: block; margin-bottom: 6px; font-weight: bold; }
+    input[type="text"], input[type="number"] {
+      width: 100%; padding: 6px 8px; font-size: 13px;
+      border: 1px solid #dadce0; border-radius: 4px; margin-bottom: 6px;
+    }
+    input[type="number"] { width: 120px; }
+    input:focus { outline: none; border-color: #1a73e8; }
+    .field { margin-bottom: 10px; }
+    .hint { color: #5f6368; font-size: 12px; line-height: 1.4; }
+    .intro { color: #5f6368; font-size: 12px; line-height: 1.4; margin-bottom: 14px; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    button { padding: 6px 16px; font-size: 13px; border-radius: 4px; border: none; cursor: pointer; }
+    .btn-cancel { background: #f1f3f4; color: #202124; }
+    .btn-simpan { background: #1a73e8; color: white; }
+    .btn-simpan:disabled { background: #f1f3f4; color: #aaa; cursor: default; }
+    .error { color: #d93025; font-size: 12px; margin-top: 8px; display: none; }
+  </style>
+</head>
+<body>
+  <p class="intro" id="intro"></p>
+  <form id="form" onsubmit="event.preventDefault(); simpan(false);"></form>
+  <p class="error" id="errorMsg"></p>
+  <div class="actions">
+    <button class="btn-cancel" type="button" onclick="google.script.host.close()">Batal</button>
+    <button class="btn-simpan" type="button" id="btnSimpan" onclick="simpan(false)"></button>
+  </div>
+
+  <script>
+    // spec: { intro, tombol, aksi, konteks, fields: [{ id, label, type, value, min, max, step, hint, placeholder }] }
+    const SPEC = <?!= JSON.stringify(spec) ?>;
+
+    const intro = document.getElementById('intro');
+    if (SPEC.intro) intro.textContent = SPEC.intro; else intro.style.display = 'none';
+    document.getElementById('btnSimpan').textContent = SPEC.tombol || 'Simpan';
+
+    const form = document.getElementById('form');
+    SPEC.fields.forEach(function(f) {
+      const wrap = document.createElement('div');
+      wrap.className = 'field';
+      const lb = document.createElement('label');
+      lb.htmlFor = f.id;
+      lb.textContent = f.label;
+      const inp = document.createElement('input');
+      inp.id = f.id;
+      inp.type = f.type || 'text';
+      ['min', 'max', 'step', 'placeholder'].forEach(function(k) {
+        if (f[k] !== undefined && f[k] !== null) inp.setAttribute(k, f[k]);
+      });
+      if (f.value !== undefined && f.value !== null) inp.value = f.value;
+      wrap.appendChild(lb);
+      wrap.appendChild(inp);
+      if (f.hint) {
+        const h = document.createElement('p');
+        h.className = 'hint';
+        h.textContent = f.hint;
+        wrap.appendChild(h);
+      }
+      form.appendChild(wrap);
+    });
+    // Enter di isian mana pun langsung menyimpan
+    const kirim = document.createElement('input');
+    kirim.type = 'submit';
+    kirim.style.display = 'none';
+    form.appendChild(kirim);
+
+    function tampilkanError(pesan) {
+      const el = document.getElementById('errorMsg');
+      el.textContent = pesan;
+      el.style.display = 'block';
+      document.getElementById('btnSimpan').disabled = false;
+    }
+
+    function simpan(timpa) {
+      document.getElementById('errorMsg').style.display = 'none';
+      const nilai = {};
+      for (const f of SPEC.fields) {
+        const inp = document.getElementById(f.id);
+        if (inp.type === 'number' && !inp.checkValidity()) {
+          inp.focus();
+          return tampilkanError(f.label.replace(/:$/, '') + ': ' + inp.validationMessage);
+        }
+        nilai[f.id] = inp.value.trim();
+      }
+      document.getElementById('btnSimpan').disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.ok) return google.script.host.close();
+          if (res.konfirmasi) {
+            if (confirm(res.konfirmasi)) simpan(true);
+            else document.getElementById('btnSimpan').disabled = false;
+            return;
+          }
+          tampilkanError(res.pesan);
+        })
+        .withFailureHandler(function(err) { tampilkanError(err.message); })
+        .rpc(SPEC.aksi, [nilai, timpa, SPEC.konteks || null]);
+    }
+
+    const pertama = document.getElementById(SPEC.fields[0].id);
+    pertama.focus();
+    try { pertama.select(); } catch (e) {}
+  </script>
+</body>
+</html>

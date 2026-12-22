@@ -349,31 +349,53 @@ function getMahasiswaFormulas(mahasiswaCount, startRow) {
 }
 
 
+// ---- Dialog isian umum (DialogForm.html) ----
+// spec: { intro, tombol, aksi, konteks, fields: [...] }. aksi = nama fungsi di RPC_FN_ yang
+// dipanggil dengan (nilai, timpa, konteks) dan mengembalikan { ok } / { ok:false, pesan } /
+// { ok:false, konfirmasi: "teks" } (dialog bertanya, lalu memanggil ulang dengan timpa = true).
+function tampilkanForm_(judul, spec, tinggi) {
+  const tpl = HtmlService.createTemplateFromFile("DialogForm");
+  tpl.spec = spec;
+  SpreadsheetApp.getUi().showModalDialog(tpl.evaluate().setWidth(400).setHeight(tinggi), judul);
+}
+
+// Teks konfirmasi bila ada sheet berisi data yang akan dibuat ulang; null bila tidak ada
+function konfirmasiTimpa_(ss, names) {
+  const ada = names.filter(n => {
+    const s = ss.getSheetByName(n);
+    return s && s.getLastRow() > 1;
+  });
+  if (!ada.length) return null;
+  return `Sheet ${ada.map(n => `"${n}"`).join(" dan ")} sudah ada dan berisi data. `
+    + "Sheet akan dihapus dan dibuat ulang. Lanjutkan?";
+}
+
+function bacaBulat_(s, min, max, label) {
+  const n = Number(String(s ?? "").trim());
+  if (String(s ?? "").trim() === "" || !Number.isInteger(n) || n < min) {
+    return { pesan: `${label} harus berupa angka bulat${min > 0 ? " positif" : ""}.` };
+  }
+  if (n > max) return { pesan: `${label} terlalu besar (maks ${max}).` };
+  return { n };
+}
+
 function buatSheetMahasiswa() {
-  const ui = SpreadsheetApp.getUi();
+  tampilkanForm_("Buat Daftar Mahasiswa", {
+    tombol: "Buat",
+    aksi: "buatMahasiswaDariDialog",
+    fields: [{ id: "jumlah", label: "Jumlah mahasiswa:", type: "number", min: 1, max: 1000, step: 1 }],
+  }, 190);
+}
+
+function buatMahasiswaDariDialog(nilai, timpa) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-
-  const response = ui.prompt(
-    "Input Jumlah Mahasiswa",
-    "Masukkan jumlah mahasiswa:",
-    ui.ButtonSet.OK_CANCEL
-  );
-
-  if (response.getSelectedButton() !== ui.Button.OK) return;
-
-  const jumlah = Number(response.getResponseText().trim());
-
-  if (!Number.isInteger(jumlah) || jumlah <= 0) {
-    ui.alert("Jumlah mahasiswa harus berupa angka bulat positif.");
-    return;
+  const b = bacaBulat_(nilai.jumlah, 1, 1000, "Jumlah mahasiswa");
+  if (b.pesan) return { ok: false, pesan: b.pesan };
+  const jumlah = b.n;
+  if (!timpa) {
+    const k = konfirmasiTimpa_(ss, [CONFIG.MAHASISWA_SHEET]);
+    if (k) return { ok: false, konfirmasi: k };
   }
-
-  if (jumlah > 1000) {
-    ui.alert("Jumlah mahasiswa terlalu besar (maks 1000).");
-    return;
-  }
-
-  if (!confirmOverwriteIfExists(ui, ss, CONFIG.MAHASISWA_SHEET)) return;
 
   const sheet = recreateSheet(ss, CONFIG.MAHASISWA_SHEET);
   const headers = [["No.", "NIM", "Nama"]];
@@ -395,6 +417,8 @@ function buatSheetMahasiswa() {
 
   sheet.setFrozenRows(1);
   removeDefaultSheet1(ss);
+  sheet.activate();
+  return { ok: true };
 }
 
 function tambahMahasiswa() {
@@ -408,30 +432,30 @@ function tambahMahasiswa() {
   }
 
   const jumlahLama = mahasiswaSheet.getLastRow() - 1;
+  tampilkanForm_("Tambah Mahasiswa", {
+    intro: `Saat ini ${jumlahLama} mahasiswa.`,
+    tombol: "Tambah",
+    aksi: "tambahMahasiswaDariDialog",
+    fields: [{
+      id: "jumlah", label: "Jumlah mahasiswa yang ditambahkan:", type: "number",
+      min: 1, max: Math.max(1, 1000 - jumlahLama), step: 1,
+    }],
+  }, 220);
+}
 
-  const response = ui.prompt(
-    "Tambah Mahasiswa",
-    "Masukkan jumlah mahasiswa yang ingin ditambahkan:",
-    ui.ButtonSet.OK_CANCEL
-  );
+function tambahMahasiswaDariDialog(nilai) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const mahasiswaSheet = ss.getSheetByName(CONFIG.MAHASISWA_SHEET);
+  if (!mahasiswaSheet) return { ok: false, pesan: `Sheet "${CONFIG.MAHASISWA_SHEET}" tidak ditemukan.` };
+  const jumlahLama = mahasiswaSheet.getLastRow() - 1;
+  const b = bacaBulat_(nilai.jumlah, 1, Infinity, "Jumlah mahasiswa");
+  if (b.pesan) return { ok: false, pesan: b.pesan };
+  if (jumlahLama + b.n > 1000) return { ok: false, pesan: "Total jumlah mahasiswa terlalu besar (maks 1000)." };
 
-  if (response.getSelectedButton() !== ui.Button.OK) return;
-
-  const jumlahTambah = Number(response.getResponseText().trim());
-
-  if (!Number.isInteger(jumlahTambah) || jumlahTambah <= 0) {
-    ui.alert("Jumlah mahasiswa harus berupa angka bulat positif.");
-    return;
-  }
-
-  if (jumlahLama + jumlahTambah > 1000) {
-    ui.alert("Total jumlah mahasiswa terlalu besar (maks 1000).");
-    return;
-  }
-
-  tambahBarisMahasiswa(ss, jumlahTambah);
-
-  ui.alert(`${jumlahTambah} mahasiswa berhasil ditambahkan. Jalankan "Perbarui rekap" untuk memperbarui rekap.`);
+  tambahBarisMahasiswa(ss, b.n);
+  ss.toast(`${b.n} mahasiswa berhasil ditambahkan. Jalankan "Perbarui rekap" untuk memperbarui rekap.`,
+    "Tambah Mahasiswa", 8);
+  return { ok: true };
 }
 
 function pasangValidasiNIM(sheet, jumlah) {
@@ -1503,27 +1527,31 @@ function aturKeaktifan() {
 
   const ada = sheetKeaktifan_(ss);
   const poinLama = ada ? bacaPoinKeaktifan_(ada) : KEAKTIFAN_POIN_DEFAULT;
-  const r = ui.prompt(
-    judul,
-    (ada
+  tampilkanForm_(judul, {
+    intro: (ada
       ? `Sheet "${ada.getName()}" sudah ada. `
       : "Isi jumlah keaktifan tiap mahasiswa (1, 2, 3, ...) di sheet yang akan dibuat. ")
-      + "Bonus = jumlah keaktifan × poin per keaktifan, ditambahkan langsung ke Nilai Akhir di Rekap (maks. 100).\n\n"
-      + `Poin per keaktifan (saat ini ${poinLama}). Kosongkan bila tidak diubah:`,
-    ui.ButtonSet.OK_CANCEL
-  );
-  if (r.getSelectedButton() !== ui.Button.OK) return;
+      + "Bonus = jumlah keaktifan × poin per keaktifan, ditambahkan langsung ke Nilai Akhir di Rekap (maks. 100).",
+    tombol: ada ? "Simpan" : "Buat",
+    aksi: "simpanKeaktifanDariDialog",
+    fields: [{ id: "poin", label: "Poin per keaktifan:", type: "number", min: 0, max: 100, step: "any", value: poinLama }],
+  }, 250);
+}
 
-  const s = r.getResponseText().trim();
-  const poin = s === "" ? poinLama : parseNilai(s);
-  if (poin === null || poin < 0 || poin > 100) {
-    ui.alert("Poin per keaktifan harus angka antara 0 dan 100.");
-    return;
-  }
+function simpanKeaktifanDariDialog(nilai, timpa) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const judul = "Keaktifan (Nilai Tambahan)";
+  const count = jumlahMahasiswa_(ss);
+  if (count <= 0) return { ok: false, pesan: "Data mahasiswa kosong." };
+  const poin = parseNilai(nilai.poin);
+  if (poin === null || poin < 0 || poin > 100) return { ok: false, pesan: "Poin per keaktifan harus angka antara 0 dan 100." };
 
-  let sheet = ada;
+  let sheet = sheetKeaktifan_(ss);
   if (!sheet) {
-    if (!confirmOverwriteIfExists(ui, ss, KEAKTIFAN_NAMA)) return;
+    if (!timpa) {
+      const k = konfirmasiTimpa_(ss, [KEAKTIFAN_NAMA]);
+      if (k) return { ok: false, konfirmasi: k };
+    }
     sheet = recreateSheet(ss, KEAKTIFAN_NAMA);
     sheet.addDeveloperMetadata(KEAKTIFAN_KEY, "1");
     sheet.getRange(1, 1, 1, KEAKTIFAN_BONUS_COL).setValues([["No.", "NIM", "Nama", "Keaktifan", "Bonus"]]);
@@ -1553,6 +1581,7 @@ function aturKeaktifan() {
     `Bonus = keaktifan × ${poin}. Jalankan "Perbarui rekap" agar bonus masuk ke Nilai Akhir.`,
     judul, 8
   );
+  return { ok: true };
 }
 
 function buatTestSheet() {
@@ -1572,80 +1601,48 @@ function buatTestSheet() {
     return;
   }
 
-  const namaResponse = ui.prompt(
-    "Nama Ujian",
-    "Masukkan nama ujian:",
-    ui.ButtonSet.OK_CANCEL
-  );
+  tampilkanForm_("Buat Ujian Pilihan Ganda", {
+    tombol: "Buat",
+    aksi: "buatUjianPGDariDialog",
+    fields: [
+      { id: "nama", label: "Nama ujian:", type: "text", placeholder: "UTS" },
+      { id: "soal", label: "Jumlah soal:", type: "number", min: 1, max: 200, step: 1 },
+      { id: "kode", label: "Kode soal:", type: "text", value: "A", hint: "Dipisah koma, contoh: A, B, C" },
+    ],
+  }, 330);
+}
 
-  if (namaResponse.getSelectedButton() !== ui.Button.OK) return;
+function buatUjianPGDariDialog(nilai, timpa) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const mahasiswaCount = jumlahMahasiswa_(ss);
+  if (mahasiswaCount <= 0) return { ok: false, pesan: "Data mahasiswa kosong." };
 
-  const namaUjian = namaResponse.getResponseText().trim();
-
-  if (!namaUjian) {
-    ui.alert("Nama ujian tidak boleh kosong.");
-    return;
-  }
-
+  const namaUjian = String(nilai.nama || "").trim();
+  if (!namaUjian) return { ok: false, pesan: "Nama ujian tidak boleh kosong." };
   if (CONFIG.EXCLUDED_SHEETS.includes(namaUjian)) {
-    ui.alert(`Nama ujian "${namaUjian}" dicadangkan untuk sistem dan tidak boleh dipakai.`);
-    return;
+    return { ok: false, pesan: `Nama ujian "${namaUjian}" dicadangkan untuk sistem dan tidak boleh dipakai.` };
   }
+  if (namaUjian.length > 80) return { ok: false, pesan: "Nama ujian terlalu panjang." };
 
-  if (namaUjian.length > 80) {
-    ui.alert("Nama ujian terlalu panjang.");
-    return;
-  }
+  const b = bacaBulat_(nilai.soal, 1, 200, "Jumlah soal");
+  if (b.pesan) return { ok: false, pesan: b.pesan };
+  const jumlahSoal = b.n;
 
-  const soalResponse = ui.prompt(
-    "Jumlah Soal",
-    "Masukkan jumlah soal pilihan ganda:",
-    ui.ButtonSet.OK_CANCEL
-  );
-
-  if (soalResponse.getSelectedButton() !== ui.Button.OK) return;
-
-  const jumlahSoal = Number(soalResponse.getResponseText().trim());
-
-  if (!Number.isInteger(jumlahSoal) || jumlahSoal <= 0) {
-    ui.alert("Jumlah soal harus berupa angka bulat positif.");
-    return;
-  }
-
-  if (jumlahSoal > 200) {
-    ui.alert("Jumlah soal terlalu banyak (maks 200).");
-    return;
-  }
-
-  const kodeResponse = ui.prompt(
-    "Kode Soal",
-    "Masukkan daftar kode soal, dipisah koma (contoh: A,B,C):",
-    ui.ButtonSet.OK_CANCEL
-  );
-
-  if (kodeResponse.getSelectedButton() !== ui.Button.OK) return;
-
-  const kodeSoalList = kodeResponse.getResponseText()
+  const kodeSoalList = String(nilai.kode || "")
     .split(",")
     .map(k => k.trim())
     .filter(k => k !== "");
-
-  if (kodeSoalList.length === 0) {
-    ui.alert("Kode soal tidak boleh kosong.");
-    return;
-  }
-
-  const kodeSoalUnik = new Set(kodeSoalList);
-  if (kodeSoalUnik.size !== kodeSoalList.length) {
-    ui.alert("Terdapat kode soal yang sama. Setiap kode soal harus unik.");
-    return;
+  if (kodeSoalList.length === 0) return { ok: false, pesan: "Kode soal tidak boleh kosong." };
+  if (new Set(kodeSoalList).size !== kodeSoalList.length) {
+    return { ok: false, pesan: "Terdapat kode soal yang sama. Setiap kode soal harus unik." };
   }
 
   const kunciSheetName = namaUjian + CONFIG.KEY_SUFFIX;
   const jawabanSheetName = namaUjian + CONFIG.ANSWER_SUFFIX;
-
-  if (!confirmOverwriteIfExists(ui, ss, kunciSheetName)) return;
-  if (!confirmOverwriteIfExists(ui, ss, jawabanSheetName)) return;
+  if (!timpa) {
+    const k = konfirmasiTimpa_(ss, [kunciSheetName, jawabanSheetName]);
+    if (k) return { ok: false, konfirmasi: k };
+  }
 
   const kunciSheet = recreateSheet(ss, kunciSheetName);
   const jawabanSheet = recreateSheet(ss, jawabanSheetName);
@@ -1654,6 +1651,8 @@ function buatTestSheet() {
   buatJawabanSheet(jawabanSheet, kunciSheetName, mahasiswaCount, jumlahSoal, kodeSoalList);
 
   removeDefaultSheet1(ss);
+  kunciSheet.activate();
+  return { ok: true };
 }
 
 function buatKunciSheet(sheet, jumlahSoal, kodeSoalList) {
@@ -3816,4 +3815,5 @@ const RPC_FN_ = {
   getRemedialInfo, simpanRemedial, hapusRemedial,
   getSiakadInfo, isiSiakad, hapusSheetSiakad,
   buatPengumpulanDariDialog, simpanNilaiPengumpulan,
+  buatMahasiswaDariDialog, tambahMahasiswaDariDialog, simpanKeaktifanDariDialog, buatUjianPGDariDialog,
 };

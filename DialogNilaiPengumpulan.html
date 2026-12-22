@@ -6,11 +6,11 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: Arial, sans-serif; font-size: 13px; color: #202124; padding: 20px; }
     label { display: block; margin-bottom: 6px; font-weight: bold; }
-    input[type="text"] {
-      width: 100%; padding: 6px 8px; font-size: 13px;
+    input[type="number"] {
+      width: 120px; padding: 6px 8px; font-size: 13px;
       border: 1px solid #dadce0; border-radius: 4px; margin-bottom: 14px;
     }
-    input[type="text"]:focus { outline: none; border-color: #1a73e8; }
+    input[type="number"]:focus { outline: none; border-color: #1a73e8; }
     .hint { color: #5f6368; font-size: 12px; margin-bottom: 14px; line-height: 1.4; }
     .actions { display: flex; justify-content: flex-end; gap: 8px; }
     button { padding: 6px 16px; font-size: 13px; border-radius: 4px; border: none; cursor: pointer; }
@@ -26,10 +26,10 @@
   <p class="hint">Nilai 0–100.</p>
 
   <label for="ya">Dikumpulkan (dicentang):</label>
-  <input type="text" id="ya" value="<?= ya ?>" />
+  <input type="number" id="ya" min="0" max="100" step="any" value="<?= ya ?>" />
 
   <label for="tidak">Tidak dikumpulkan (tidak dicentang):</label>
-  <input type="text" id="tidak" value="<?= tidak ?>" />
+  <input type="number" id="tidak" min="0" max="100" step="any" value="<?= tidak ?>" />
 
   <? if (jumlahSheet > 1) { ?>
   <div class="lingkup">
@@ -60,6 +60,10 @@
       const tidak = document.getElementById('tidak').value.trim();
       document.getElementById('errorMsg').style.display = 'none';
       if (!ya || !tidak) return tampilkanError('Kedua nilai harus diisi.');
+      for (const id of ['ya', 'tidak']) {
+        const inp = document.getElementById(id);
+        if (!inp.checkValidity()) { inp.focus(); return tampilkanError('Nilai harus angka antara 0 dan 100.'); }
+      }
       document.getElementById('btnSimpan').disabled = true;
       const pilih = document.querySelector('input[name="lingkup"]:checked');
       const semua = !!pilih && pilih.value === 'semua';
