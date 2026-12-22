@@ -1385,11 +1385,18 @@ function aturNilaiPengumpulan() {
   tpl.namaSheet = sheet.getName();
   tpl.ya = p.ya;
   tpl.tidak = p.tidak;
-  ui.showModalDialog(tpl.evaluate().setWidth(360).setHeight(270), judul);
+  tpl.jumlahSheet = sheetsPengumpulan_(ss).length;
+  ui.showModalDialog(tpl.evaluate().setWidth(380).setHeight(tpl.jumlahSheet > 1 ? 310 : 270), judul);
 }
 
-// Dipanggil dari DialogNilaiPengumpulan
-function simpanNilaiPengumpulan(namaSheet, teksYa, teksTidak) {
+function sheetsPengumpulan_(ss) {
+  return getExamSheets(ss)
+    .map(e => ss.getSheetByName(e.sheetName))
+    .filter(s => s && infoPengumpulan_(s));
+}
+
+// Dipanggil dari DialogNilaiPengumpulan. semua = terapkan ke semua sheet tugas.
+function simpanNilaiPengumpulan(namaSheet, teksYa, teksTidak, semua) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(String(namaSheet || ""));
   if (!sheet || !infoPengumpulan_(sheet)) return { ok: false, pesan: `Sheet "${namaSheet}" tidak ditemukan.` };
@@ -1401,10 +1408,14 @@ function simpanNilaiPengumpulan(namaSheet, teksYa, teksTidak) {
   const tidak = baca(teksTidak);
   if (ya === null || tidak === null) return { ok: false, pesan: "Nilai harus angka antara 0 dan 100." };
 
-  setNilaiPengumpulan_(sheet, { ya, tidak });
+  const target = semua ? sheetsPengumpulan_(ss) : [sheet];
   const count = jumlahMahasiswa_(ss);
-  rapikanSheetPengumpulan_(sheet, count, count + 2);
-  ss.toast(`Dicentang = ${ya}, tidak dicentang = ${tidak}.`, "Nilai Pengumpulan Tugas");
+  target.forEach(s => {
+    setNilaiPengumpulan_(s, { ya, tidak });
+    rapikanSheetPengumpulan_(s, count, count + 2);
+  });
+  const lingkup = target.length > 1 ? `${target.length} sheet tugas` : `"${sheet.getName()}"`;
+  ss.toast(`${lingkup}: dicentang = ${ya}, tidak dicentang = ${tidak}.`, "Nilai Pengumpulan Tugas");
   return { ok: true };
 }
 

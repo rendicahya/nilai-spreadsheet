@@ -142,7 +142,7 @@ Satu komponen nilai bisa tersusun dari beberapa subkomponen, misalnya Tugas = Tu
 Untuk tugas yang hanya dicek dikumpulkan atau tidak, tanpa menilai isinya.
 
 - *Buat sheet*: dalam satu dialog, masukkan nama *sheet* dan jumlah tugas (mis. `5`, menjadi Tugas 1–5) atau nama tugas dipisah koma. Susunannya: No., NIM, Nama, satu kolom kotak centang per tugas, lalu Nilai.
-- Nilai = rata-rata semua tugas; tugas yang dicentang bernilai 100 dan yang tidak 0. Kedua angka bisa diubah lewat *Atur nilai dikumpulkan/tidak* (mis. tidak mengumpulkan = 40).
+- Nilai = rata-rata semua tugas; tugas yang dicentang bernilai 100 dan yang tidak 0. Kedua angka bisa diubah lewat *Atur nilai dikumpulkan/tidak* (mis. tidak mengumpulkan = 40), untuk sheet yang sedang dibuka saja atau semua sheet tugas sekaligus.
 - Tombol **Centang semua** dan **Kosongkan semua** dipasang di kanan tabel. Klik dulu satu sel di kolom tugas yang dimaksud, lalu klik tombolnya; seluruh kolom itu berubah untuk semua mahasiswa. Bila tidak ada kolom tugas yang dipilih, Anda ditanya apakah semua tugas diubah. Beberapa sel sekaligus juga bisa dicentang dengan memilihnya lalu menekan Spasi.
 - *Tambah tugas* menambah kolom tugas baru tanpa mengubah centang yang sudah ada.
 

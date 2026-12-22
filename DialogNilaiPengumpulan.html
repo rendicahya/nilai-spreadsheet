@@ -17,17 +17,26 @@
     .btn-cancel { background: #f1f3f4; color: #202124; }
     .btn-simpan { background: #1a73e8; color: white; }
     .btn-simpan:disabled { background: #f1f3f4; color: #aaa; cursor: default; }
+    .lingkup { margin-bottom: 14px; }
+    label.opsi { font-weight: normal; display: flex; align-items: center; gap: 6px; margin-bottom: 6px; cursor: pointer; }
     .error { color: #d93025; font-size: 12px; margin-bottom: 12px; display: none; }
   </style>
 </head>
 <body>
-  <p class="hint">Sheet: <?= namaSheet ?>. Nilai 0–100.</p>
+  <p class="hint">Nilai 0–100.</p>
 
   <label for="ya">Dikumpulkan (dicentang):</label>
   <input type="text" id="ya" value="<?= ya ?>" />
 
   <label for="tidak">Tidak dikumpulkan (tidak dicentang):</label>
   <input type="text" id="tidak" value="<?= tidak ?>" />
+
+  <? if (jumlahSheet > 1) { ?>
+  <div class="lingkup">
+    <label class="opsi"><input type="radio" name="lingkup" value="ini" checked /> Hanya sheet "<?= namaSheet ?>"</label>
+    <label class="opsi"><input type="radio" name="lingkup" value="semua" /> Semua sheet tugas (<?= jumlahSheet ?> sheet)</label>
+  </div>
+  <? } ?>
 
   <p class="error" id="errorMsg"></p>
 
@@ -52,6 +61,8 @@
       document.getElementById('errorMsg').style.display = 'none';
       if (!ya || !tidak) return tampilkanError('Kedua nilai harus diisi.');
       document.getElementById('btnSimpan').disabled = true;
+      const pilih = document.querySelector('input[name="lingkup"]:checked');
+      const semua = !!pilih && pilih.value === 'semua';
 
       google.script.run
         .withSuccessHandler(function(res) {
@@ -59,7 +70,7 @@
           tampilkanError(res.pesan);
         })
         .withFailureHandler(function(err) { tampilkanError(err.message); })
-        .rpc('simpanNilaiPengumpulan', [NAMA_SHEET, ya, tidak]);
+        .rpc('simpanNilaiPengumpulan', [NAMA_SHEET, ya, tidak, semua]);
     }
 
     ['ya', 'tidak'].forEach(function(id) {
