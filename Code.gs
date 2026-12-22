@@ -1381,28 +1381,31 @@ function aturNilaiPengumpulan() {
   if (!sheet) return;
 
   const p = infoPengumpulan_(sheet);
-  const tanya = (teks, lama) => {
-    const r = ui.prompt(judul, `${teks} (0–100). Saat ini: ${lama}. Kosongkan bila tidak diubah.`, ui.ButtonSet.OK_CANCEL);
-    if (r.getSelectedButton() !== ui.Button.OK) return undefined;
-    const s = r.getResponseText().trim();
-    if (s === "") return lama;
-    const n = parseNilai(s);
+  const tpl = HtmlService.createTemplateFromFile("DialogNilaiPengumpulan");
+  tpl.namaSheet = sheet.getName();
+  tpl.ya = p.ya;
+  tpl.tidak = p.tidak;
+  ui.showModalDialog(tpl.evaluate().setWidth(360).setHeight(270), judul);
+}
+
+// Dipanggil dari DialogNilaiPengumpulan
+function simpanNilaiPengumpulan(namaSheet, teksYa, teksTidak) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(String(namaSheet || ""));
+  if (!sheet || !infoPengumpulan_(sheet)) return { ok: false, pesan: `Sheet "${namaSheet}" tidak ditemukan.` };
+  const baca = s => {
+    const n = parseNilai(String(s ?? "").trim());
     return n !== null && n >= 0 && n <= 100 ? n : null;
   };
-
-  const ya = tanya("Nilai tugas yang DIKUMPULKAN (dicentang)", p.ya);
-  if (ya === undefined) return;
-  const tidak = ya === null ? null : tanya("Nilai tugas yang TIDAK dikumpulkan (tidak dicentang)", p.tidak);
-  if (tidak === undefined) return;
-  if (ya === null || tidak === null) {
-    ui.alert("Nilai harus angka antara 0 dan 100.");
-    return;
-  }
+  const ya = baca(teksYa);
+  const tidak = baca(teksTidak);
+  if (ya === null || tidak === null) return { ok: false, pesan: "Nilai harus angka antara 0 dan 100." };
 
   setNilaiPengumpulan_(sheet, { ya, tidak });
   const count = jumlahMahasiswa_(ss);
   rapikanSheetPengumpulan_(sheet, count, count + 2);
-  ss.toast(`Dicentang = ${ya}, tidak dicentang = ${tidak}.`, judul);
+  ss.toast(`Dicentang = ${ya}, tidak dicentang = ${tidak}.`, "Nilai Pengumpulan Tugas");
+  return { ok: true };
 }
 
 // ===================== Keaktifan (nilai tambahan) =====================
@@ -3772,7 +3775,7 @@ function bukaKunciNilai() {
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.17";
+const VERSION = "v26.12.22";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();
@@ -3801,5 +3804,5 @@ const RPC_FN_ = {
   getSalinInfo, salinKeKelasBaru,
   getRemedialInfo, simpanRemedial, hapusRemedial,
   getSiakadInfo, isiSiakad, hapusSheetSiakad,
-  buatPengumpulanDariDialog,
+  buatPengumpulanDariDialog, simpanNilaiPengumpulan,
 };

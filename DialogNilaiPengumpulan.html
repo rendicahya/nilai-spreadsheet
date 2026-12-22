@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; font-size: 13px; color: #202124; padding: 20px; }
+    label { display: block; margin-bottom: 6px; font-weight: bold; }
+    input[type="text"] {
+      width: 100%; padding: 6px 8px; font-size: 13px;
+      border: 1px solid #dadce0; border-radius: 4px; margin-bottom: 14px;
+    }
+    input[type="text"]:focus { outline: none; border-color: #1a73e8; }
+    .hint { color: #5f6368; font-size: 12px; margin-bottom: 14px; line-height: 1.4; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; }
+    button { padding: 6px 16px; font-size: 13px; border-radius: 4px; border: none; cursor: pointer; }
+    .btn-cancel { background: #f1f3f4; color: #202124; }
+    .btn-simpan { background: #1a73e8; color: white; }
+    .btn-simpan:disabled { background: #f1f3f4; color: #aaa; cursor: default; }
+    .error { color: #d93025; font-size: 12px; margin-bottom: 12px; display: none; }
+  </style>
+</head>
+<body>
+  <p class="hint">Sheet: <?= namaSheet ?>. Nilai 0–100.</p>
+
+  <label for="ya">Dikumpulkan (dicentang):</label>
+  <input type="text" id="ya" value="<?= ya ?>" />
+
+  <label for="tidak">Tidak dikumpulkan (tidak dicentang):</label>
+  <input type="text" id="tidak" value="<?= tidak ?>" />
+
+  <p class="error" id="errorMsg"></p>
+
+  <div class="actions">
+    <button class="btn-cancel" onclick="google.script.host.close()">Batal</button>
+    <button class="btn-simpan" id="btnSimpan" onclick="simpan()">Simpan</button>
+  </div>
+
+  <script>
+    const NAMA_SHEET = <?!= JSON.stringify(namaSheet) ?>;
+
+    function tampilkanError(pesan) {
+      const el = document.getElementById('errorMsg');
+      el.textContent = pesan;
+      el.style.display = 'block';
+      document.getElementById('btnSimpan').disabled = false;
+    }
+
+    function simpan() {
+      const ya = document.getElementById('ya').value.trim();
+      const tidak = document.getElementById('tidak').value.trim();
+      document.getElementById('errorMsg').style.display = 'none';
+      if (!ya || !tidak) return tampilkanError('Kedua nilai harus diisi.');
+      document.getElementById('btnSimpan').disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.ok) return google.script.host.close();
+          tampilkanError(res.pesan);
+        })
+        .withFailureHandler(function(err) { tampilkanError(err.message); })
+        .rpc('simpanNilaiPengumpulan', [NAMA_SHEET, ya, tidak]);
+    }
+
+    ['ya', 'tidak'].forEach(function(id) {
+      document.getElementById(id).addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') simpan();
+      });
+    });
+    const el = document.getElementById('ya');
+    el.focus();
+    el.select();
+  </script>
+</body>
+</html>
