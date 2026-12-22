@@ -74,12 +74,21 @@
   <div id="form">
     <div class="ringkas" id="ringkas"><div class="muted">Membaca sheet SIADO…</div></div>
 
+    <div id="otomatis" style="display:none;">
+      <div class="judul">Kolom yang diisi dari Rekap (dipilih otomatis)</div>
+      <div class="ringkas" id="daftarOtomatis"></div>
+      <p style="margin:-4px 0 12px;"><a href="#" id="ubahPilihan">Ubah pilihan kolom</a></p>
+    </div>
+
+    <div id="manual" style="display:none;">
     <div class="judul">Kolom yang diisi dari Rekap</div>
+    <p class="muted" id="catatanManual" style="margin-bottom:6px;font-size:12px;display:none;">Tidak ada judul kolom yang cocok dengan kolom Rekap. Pilih sendiri kolom yang diisi.</p>
     <div class="tabel">
       <table>
         <thead><tr><th>Kolom di sheet SIADO</th><th>Isi dengan</th></tr></thead>
         <tbody id="peta"></tbody>
       </table>
+    </div>
     </div>
 
     <div class="opsi">
@@ -180,6 +189,30 @@
       });
     }
 
+    function tampilkanPemetaan() {
+      var label = {};
+      info.sumber.forEach(function(s) { label[s.id] = s.label; });
+      var kolom = {};
+      info.kolom.forEach(function(k) { kolom[k.index] = k; });
+      var kunci = Object.keys(info.tebakan);
+      if (!kunci.length) {
+        el('catatanManual').style.display = 'block';
+        el('manual').style.display = 'block';
+        return;
+      }
+      el('daftarOtomatis').innerHTML = kunci.map(function(i) {
+        var k = kolom[i];
+        return '<div class="line ok">✓ Kolom <b>' + esc(k.huruf) + '</b> (' + esc(k.judul) + ') ← ' +
+          esc(label[info.tebakan[i]]) + '</div>';
+      }).join('');
+      el('otomatis').style.display = 'block';
+      el('ubahPilihan').addEventListener('click', function(e) {
+        e.preventDefault();
+        el('otomatis').style.display = 'none';
+        el('manual').style.display = 'block';
+      });
+    }
+
     function tandai(tr, sel) {
       tr.className = sel.value === JANGAN ? '' : 'dipetakan';
     }
@@ -246,6 +279,7 @@
         info = i;
         tampilkanRingkas();
         isiTabel();
+        tampilkanPemetaan();
         perbaruiTombol();
       })
       .withFailureHandler(function(err) {

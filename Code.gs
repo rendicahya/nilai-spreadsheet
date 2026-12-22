@@ -3284,18 +3284,53 @@ function rekapSesuai_(ss) {
   return mahasiswa.every((m, i) => m.nim === nimRekap[i]);
 }
 
-function tebakSumberSiakad_(judul, sumber) {
-  const j = String(judul).trim().toLowerCase().replace(/\s+/g, " ");
-  if (!j) return null;
-  const persis = sumber.find(s => s.label.trim().toLowerCase() === j);
-  if (persis) return persis.id;
-  const cari = label => (sumber.find(s => s.label === label) || {}).id;
-  // SIADO: NA = nilai akhir (angka), NH = nilai huruf
-  if (/^nh$/.test(j)) return cari(LABEL_NILAI_HURUF);
-  if (/^na$/.test(j)) return cari(LABEL_NILAI_AKHIR);
-  if (/huruf|grade/.test(j)) return cari(LABEL_NILAI_HURUF);
-  if (/angka|akhir|total|^nilai$|^score$|^skor$/.test(j)) return cari(LABEL_NILAI_AKHIR);
-  return null;
+function normalisasiJudul_(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+// Judul kolom yang jelas bukan tempat nilai
+const JUDUL_BUKAN_NILAI_ = /^(no|nomor|nim|nama|nama mahasiswa|kelas|prodi|program studi|angkatan|jurusan|keterangan|ket|status|email|jenis kelamin|jk|l p)$/;
+
+const ALIAS_NILAI_AKHIR_ = ["na", "n a", "nilai angka", "angka", "nilai akhir", "akhir", "nilai total", "total",
+  "total nilai", "nilai", "nilai final", "final", "score", "skor", "skor akhir", "nilai numerik", "nilai mutu angka", "nma"];
+const ALIAS_NILAI_HURUF_ = ["nh", "n h", "nilai huruf", "huruf", "grade", "huruf mutu", "nilai mutu", "mutu", "hm",
+  "nilai mutu huruf", "nmh", "indeks", "index", "indeks nilai", "nilai indeks"];
+
+// Skor kecocokan judul kolom SIADO dengan satu kolom Rekap (0 = tidak cocok)
+function skorKecocokan_(judul, label) {
+  const j = normalisasiJudul_(judul);
+  const l = normalisasiJudul_(label);
+  if (!j || !l || JUDUL_BUKAN_NILAI_.test(j)) return 0;
+  if (j === l) return 100;
+  const alias = label === LABEL_NILAI_AKHIR ? ALIAS_NILAI_AKHIR_ : label === LABEL_NILAI_HURUF ? ALIAS_NILAI_HURUF_ : [];
+  if (alias.includes(j)) return 90;
+  const kata = ` ${j} `;
+  if (label === LABEL_NILAI_HURUF && /\b(huruf|grade|mutu)\b/.test(j)) return 70;
+  if (label === LABEL_NILAI_AKHIR && /\b(akhir|angka|total|final)\b/.test(j) && !/\b(huruf|grade|mutu)\b/.test(j)) return 65;
+  // Judul memuat nama komponen sebagai kata utuh, mis. "Nilai UTS" ↔ "UTS"
+  if (kata.includes(` ${l} `)) return 50 + Math.min(l.length, 20);
+  return 0;
+}
+
+// Pasangkan kolom SIADO dengan kolom Rekap; tiap kolom Rekap dipakai sekali, kecocokan tertinggi didahulukan
+function tebakPemetaanSiakad_(kolom, nimCol, sumber) {
+  const calon = [];
+  kolom.forEach(k => {
+    if (k.index === nimCol) return;
+    sumber.forEach(s => {
+      const skor = skorKecocokan_(k.judul, s.label);
+      if (skor > 0) calon.push({ kolom: k.index, sumber: s.id, skor });
+    });
+  });
+  calon.sort((a, b) => b.skor - a.skor || a.kolom - b.kolom);
+  const tebakan = {};
+  const terpakai = new Set();
+  calon.forEach(c => {
+    if (tebakan[c.kolom] !== undefined || terpakai.has(c.sumber)) return;
+    tebakan[c.kolom] = c.sumber;
+    terpakai.add(c.sumber);
+  });
+  return tebakan;
 }
 
 // Dipanggil DialogSiakad saat dibuka
@@ -3304,12 +3339,7 @@ function getSiakadInfo() {
   const sumber = sumberRekap_(ss);
   const a = analisaSiakad_(ss);
 
-  const tebakan = {};
-  a.kolom.forEach(k => {
-    if (k.index === a.nimCol) return;
-    const id = tebakSumberSiakad_(k.judul, sumber);
-    if (id !== null && id !== undefined) tebakan[k.index] = id;
-  });
+  const tebakan = tebakPemetaanSiakad_(a.kolom, a.nimCol, sumber);
 
   const peringatan = [];
   const rekapSesuai = rekapSesuai_(ss);
