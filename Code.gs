@@ -2639,8 +2639,20 @@ function recreateSheet(ss, sheetName) {
 
   ss.setActiveSheet(sheet);
   ss.moveActiveSheet(ss.getNumSheets());
+  siadoDiKanan_(ss);
 
   return sheet;
+}
+
+// Sheet SIADO selalu di paling kanan; sheet aktif dikembalikan seperti semula
+function siadoDiKanan_(ss) {
+  const siado = ss.getSheetByName(CONFIG.SIAKAD_SHEET);
+  const n = ss.getNumSheets();
+  if (!siado || siado.getIndex() === n) return;
+  const aktif = ss.getActiveSheet();
+  ss.setActiveSheet(siado);
+  ss.moveActiveSheet(n);
+  if (aktif && aktif.getSheetId() !== siado.getSheetId()) ss.setActiveSheet(aktif);
 }
 
 function confirmOverwriteIfExists(ui, ss, sheetName) {
@@ -2836,6 +2848,7 @@ function showImporNilai() {
       sheet.setTabColor("#F9AB00");
       // Format teks: angka seperti "85.5" / "8,5" dan NIM panjang tidak diubah oleh spreadsheet
       sheet.getRange(1, 1, sheet.getMaxRows(), sheet.getMaxColumns()).setNumberFormat("@");
+      siadoDiKanan_(ss);
     }
     ss.setActiveSheet(sheet);
     ui.alert(
@@ -3152,9 +3165,10 @@ function showIsiSiakad() {
   }
 
   let sheet = ss.getSheetByName(CONFIG.SIAKAD_SHEET);
+  siadoDiKanan_(ss);
   if (!sheet || sheet.getLastRow() === 0) {
     if (!sheet) {
-      sheet = ss.insertSheet(CONFIG.SIAKAD_SHEET);
+      sheet = ss.insertSheet(CONFIG.SIAKAD_SHEET, ss.getNumSheets());
       sheet.setTabColor("#1A73E8");
       // Format teks: NIM panjang dan kode tidak diubah oleh spreadsheet saat ditempel
       sheet.getRange(1, 1, sheet.getMaxRows(), sheet.getMaxColumns()).setNumberFormat("@");
