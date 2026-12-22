@@ -74,21 +74,13 @@
   <div id="form">
     <div class="ringkas" id="ringkas"><div class="muted">Membaca sheet SIADO…</div></div>
 
-    <div id="otomatis" style="display:none;">
-      <div class="judul">Kolom yang diisi dari Rekap (dipilih otomatis)</div>
-      <div class="ringkas" id="daftarOtomatis"></div>
-      <p style="margin:-4px 0 12px;"><a href="#" id="ubahPilihan">Ubah pilihan kolom</a></p>
-    </div>
-
-    <div id="manual" style="display:none;">
-    <div class="judul">Kolom yang diisi dari Rekap</div>
-    <p class="muted" id="catatanManual" style="margin-bottom:6px;font-size:12px;display:none;">Tidak ada judul kolom yang cocok dengan kolom Rekap. Pilih sendiri kolom yang diisi.</p>
+    <div class="judul">Nilai dari Rekap yang dimasukkan ke SIADO</div>
+    <p class="muted" id="catatanPeta" style="margin-bottom:6px;font-size:12px;"></p>
     <div class="tabel">
       <table>
-        <thead><tr><th>Kolom di sheet SIADO</th><th>Isi dengan</th></tr></thead>
+        <thead><tr><th>Nilai di Rekap</th><th>Masukkan ke kolom SIADO</th></tr></thead>
         <tbody id="peta"></tbody>
       </table>
-    </div>
     </div>
 
     <div class="opsi">
@@ -164,71 +156,90 @@
       el('ringkas').innerHTML = h;
     }
 
+    var JUDUL_BONUS = 'Bonus Keaktifan';
+
+    // Satu baris per nilai di Rekap (komponen dulu, lalu Nilai Akhir/Huruf, bonus terakhir);
+    // kolom SIADO dipilih otomatis bila judulnya cocok, selain itu user memilih sendiri.
     function isiTabel() {
       var tbody = el('peta');
-      info.kolom.forEach(function(k) {
-        if (k.index === info.nimCol) return;
-        if (!k.judul && !k.terisi) return;
+      var tebakanSumber = {};
+      Object.keys(info.tebakan).forEach(function(k) { tebakanSumber[info.tebakan[k]] = Number(k); });
+      var kandidat = info.kolom.filter(function(k) {
+        return k.index !== info.nimCol && (k.judul || k.terisi);
+      });
+      var utama = info.sumber.filter(function(s) { return s.label === 'Nilai Akhir' || s.label === 'Nilai Huruf'; });
+      var bonus = info.sumber.filter(function(s) { return s.label === JUDUL_BONUS; });
+      var komponen = info.sumber.filter(function(s) { return utama.indexOf(s) < 0 && bonus.indexOf(s) < 0; });
+
+      komponen.concat(utama, bonus).forEach(function(s) {
+        var opsional = s.label === JUDUL_BONUS;
         var tr = document.createElement('tr');
         var td1 = document.createElement('td');
         td1.className = 'kolom';
-        td1.innerHTML = '<b>' + esc(k.huruf) + '</b> — ' + esc(k.judul || '(tanpa judul)') +
-          '<span class="contoh">' + (k.contoh.length ? 'isi: ' + esc(k.contoh.join(', ')) : 'kosong') + '</span>';
+        td1.innerHTML = '<b>' + esc(s.label) + '</b><span class="contoh status"></span>';
         var td2 = document.createElement('td');
         var sel = document.createElement('select');
-        sel.setAttribute('data-kolom', k.index);
+        sel.setAttribute('data-sumber', s.id);
+        if (opsional) sel.setAttribute('data-opsional', '1');
         var opt = document.createElement('option');
         opt.value = JANGAN;
-        opt.textContent = '— jangan diubah —';
+        opt.textContent = '— tidak dimasukkan —';
         sel.appendChild(opt);
-        info.sumber.forEach(function(s) {
+        kandidat.forEach(function(k) {
           var o = document.createElement('option');
-          o.value = s.id;
-          o.textContent = s.label;
+          o.value = k.index;
+          o.textContent = k.huruf + ' — ' + (k.judul || '(tanpa judul)') +
+            (k.contoh.length ? '  [isi: ' + k.contoh.slice(0, 3).join(', ') + ']' : '');
           sel.appendChild(o);
         });
-        if (info.tebakan[k.index] !== undefined) sel.value = info.tebakan[k.index];
-        sel.addEventListener('change', function() { tandai(tr, sel); perbaruiTombol(); });
+        sel.setAttribute('data-otomatis', tebakanSumber[s.id] !== undefined ? tebakanSumber[s.id] : '');
+        if (tebakanSumber[s.id] !== undefined) sel.value = tebakanSumber[s.id];
+        sel.addEventListener('change', function() {
+          // satu kolom SIADO hanya untuk satu nilai
+          if (sel.value !== JANGAN) {
+            document.querySelectorAll('select[data-sumber]').forEach(function(lain) {
+              if (lain !== sel && lain.value === sel.value) { lain.value = JANGAN; tandai(lain); }
+            });
+          }
+          tandai(sel);
+          perbaruiTombol();
+        });
         td2.appendChild(sel);
         tr.appendChild(td1);
         tr.appendChild(td2);
         tbody.appendChild(tr);
-        tandai(tr, sel);
+        tandai(sel);
       });
+
+      var jumlahCocok = Object.keys(tebakanSumber).length;
+      el('catatanPeta').textContent = jumlahCocok
+        ? 'Kolom yang judulnya cocok sudah dipilih otomatis. Untuk yang belum ketemu, pilih sendiri kolomnya atau biarkan tidak dimasukkan.'
+        : 'Tidak ada judul kolom SIADO yang cocok dengan nilai Rekap. Pilih sendiri kolom untuk tiap nilai.';
     }
 
-    function tampilkanPemetaan() {
-      var label = {};
-      info.sumber.forEach(function(s) { label[s.id] = s.label; });
-      var kolom = {};
-      info.kolom.forEach(function(k) { kolom[k.index] = k; });
-      var kunci = Object.keys(info.tebakan);
-      if (!kunci.length) {
-        el('catatanManual').style.display = 'block';
-        el('manual').style.display = 'block';
-        return;
+    function tandai(sel) {
+      var tr = sel.closest('tr');
+      var status = tr.querySelector('.status');
+      if (sel.value !== JANGAN) {
+        tr.className = 'dipetakan';
+        var otomatis = sel.getAttribute('data-otomatis') === sel.value;
+        status.className = 'contoh status ok';
+        status.textContent = otomatis ? '✓ cocok otomatis' : '✓ dipilih manual';
+      } else if (sel.getAttribute('data-opsional')) {
+        tr.className = '';
+        status.className = 'contoh status muted';
+        status.textContent = 'tidak perlu bila bonus disebar ke komponen';
+      } else {
+        tr.className = '';
+        status.className = 'contoh status warn';
+        status.textContent = '⚠ tidak ketemu kolom yang cocok — pilih sendiri';
       }
-      el('daftarOtomatis').innerHTML = kunci.map(function(i) {
-        var k = kolom[i];
-        return '<div class="line ok">✓ Kolom <b>' + esc(k.huruf) + '</b> (' + esc(k.judul) + ') ← ' +
-          esc(label[info.tebakan[i]]) + '</div>';
-      }).join('');
-      el('otomatis').style.display = 'block';
-      el('ubahPilihan').addEventListener('click', function(e) {
-        e.preventDefault();
-        el('otomatis').style.display = 'none';
-        el('manual').style.display = 'block';
-      });
-    }
-
-    function tandai(tr, sel) {
-      tr.className = sel.value === JANGAN ? '' : 'dipetakan';
     }
 
     function peta() {
       var hasil = [];
-      document.querySelectorAll('select[data-kolom]').forEach(function(sel) {
-        if (sel.value !== JANGAN) hasil.push({ kolom: Number(sel.getAttribute('data-kolom')), sumber: Number(sel.value) });
+      document.querySelectorAll('select[data-sumber]').forEach(function(sel) {
+        if (sel.value !== JANGAN) hasil.push({ kolom: Number(sel.value), sumber: Number(sel.getAttribute('data-sumber')) });
       });
       return hasil;
     }
@@ -298,7 +309,6 @@
         info = i;
         tampilkanRingkas();
         isiTabel();
-        tampilkanPemetaan();
         perbaruiTombol();
       })
       .withFailureHandler(function(err) {
