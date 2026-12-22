@@ -10,33 +10,32 @@
       width: 120px; padding: 6px 8px; font-size: 13px;
       border: 1px solid #dadce0; border-radius: 4px; margin-bottom: 14px;
     }
-    input[type="number"]:focus { outline: none; border-color: #1a73e8; }
+    select {
+      width: 100%; padding: 6px 8px; font-size: 13px;
+      border: 1px solid #dadce0; border-radius: 4px; margin-bottom: 14px; background: white;
+    }
+    input:focus, select:focus { outline: none; border-color: #1a73e8; }
     .hint { color: #5f6368; font-size: 12px; margin-bottom: 14px; line-height: 1.4; }
     .actions { display: flex; justify-content: flex-end; gap: 8px; }
     button { padding: 6px 16px; font-size: 13px; border-radius: 4px; border: none; cursor: pointer; }
     .btn-cancel { background: #f1f3f4; color: #202124; }
     .btn-simpan { background: #1a73e8; color: white; }
     .btn-simpan:disabled { background: #f1f3f4; color: #aaa; cursor: default; }
-    .lingkup { margin-bottom: 14px; }
-    label.opsi { font-weight: normal; display: flex; align-items: center; gap: 6px; margin-bottom: 6px; cursor: pointer; }
     .error { color: #d93025; font-size: 12px; margin-bottom: 12px; display: none; }
   </style>
 </head>
 <body>
-  <p class="hint">Nilai 0–100.</p>
+  <div id="pilihSheet">
+    <label for="sheet">Sheet tugas:</label>
+    <select id="sheet"></select>
+  </div>
+  <p class="hint" id="satuSheet"></p>
 
   <label for="ya">Dikumpulkan (dicentang):</label>
-  <input type="number" id="ya" min="0" max="100" step="any" value="<?= ya ?>" />
+  <input type="number" id="ya" min="0" max="100" step="any" />
 
   <label for="tidak">Tidak dikumpulkan (tidak dicentang):</label>
-  <input type="number" id="tidak" min="0" max="100" step="any" value="<?= tidak ?>" />
-
-  <? if (jumlahSheet > 1) { ?>
-  <div class="lingkup">
-    <label class="opsi"><input type="radio" name="lingkup" value="ini" checked /> Hanya sheet "<?= namaSheet ?>"</label>
-    <label class="opsi"><input type="radio" name="lingkup" value="semua" /> Semua sheet tugas (<?= jumlahSheet ?> sheet)</label>
-  </div>
-  <? } ?>
+  <input type="number" id="tidak" min="0" max="100" step="any" />
 
   <p class="error" id="errorMsg"></p>
 
@@ -46,7 +45,39 @@
   </div>
 
   <script>
-    const NAMA_SHEET = <?!= JSON.stringify(namaSheet) ?>;
+    // DATA: { sheets: [{ nama, ya, tidak }], awal }
+    const DATA = <?!= JSON.stringify(data) ?>;
+    const SEMUA = '\u0000semua';
+    const sel = document.getElementById('sheet');
+
+    if (DATA.sheets.length > 1) {
+      DATA.sheets.forEach(function(s) {
+        const o = document.createElement('option');
+        o.value = s.nama;
+        o.textContent = s.nama;
+        sel.appendChild(o);
+      });
+      const o = document.createElement('option');
+      o.value = SEMUA;
+      o.textContent = 'Semua sheet tugas (' + DATA.sheets.length + ' sheet)';
+      sel.appendChild(o);
+      sel.value = DATA.awal;
+      document.getElementById('satuSheet').style.display = 'none';
+    } else {
+      document.getElementById('pilihSheet').style.display = 'none';
+      document.getElementById('satuSheet').textContent = 'Sheet: ' + DATA.sheets[0].nama + '. Nilai 0–100.';
+    }
+
+    // Isian mengikuti nilai sheet yang dipilih; untuk "Semua", isian dibiarkan seperti sebelumnya
+    function isiDariSheet() {
+      const nama = DATA.sheets.length > 1 ? sel.value : DATA.sheets[0].nama;
+      const s = DATA.sheets.find(function(x) { return x.nama === nama; });
+      if (!s) return;
+      document.getElementById('ya').value = s.ya;
+      document.getElementById('tidak').value = s.tidak;
+    }
+    sel.addEventListener('change', isiDariSheet);
+    isiDariSheet();
 
     function tampilkanError(pesan) {
       const el = document.getElementById('errorMsg');
@@ -65,8 +96,8 @@
         if (!inp.checkValidity()) { inp.focus(); return tampilkanError('Nilai harus angka antara 0 dan 100.'); }
       }
       document.getElementById('btnSimpan').disabled = true;
-      const pilih = document.querySelector('input[name="lingkup"]:checked');
-      const semua = !!pilih && pilih.value === 'semua';
+      const pilihan = DATA.sheets.length > 1 ? sel.value : DATA.sheets[0].nama;
+      const semua = pilihan === SEMUA;
 
       google.script.run
         .withSuccessHandler(function(res) {
@@ -74,7 +105,7 @@
           tampilkanError(res.pesan);
         })
         .withFailureHandler(function(err) { tampilkanError(err.message); })
-        .rpc('simpanNilaiPengumpulan', [NAMA_SHEET, ya, tidak, semua]);
+        .rpc('simpanNilaiPengumpulan', [semua ? '' : pilihan, ya, tidak, semua]);
     }
 
     ['ya', 'tidak'].forEach(function(id) {
@@ -84,7 +115,7 @@
     });
     const el = document.getElementById('ya');
     el.focus();
-    el.select();
+    try { el.select(); } catch (e) {}
   </script>
 </body>
 </html>

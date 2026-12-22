@@ -1401,16 +1401,23 @@ function aturNilaiPengumpulan() {
   const ui = SpreadsheetApp.getUi();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const judul = "Nilai Pengumpulan Tugas";
-  const sheet = sheetPengumpulanAktif_(ui, ss, judul);
-  if (!sheet) return;
+  const daftar = sheetsPengumpulan_(ss);
+  if (!daftar.length) {
+    ui.alert(judul, "Belum ada sheet tugas. Buat dulu lewat Komponen tugas → Buat sheet.", ui.ButtonSet.OK);
+    return;
+  }
 
-  const p = infoPengumpulan_(sheet);
+  // Bisa dijalankan dari sheet mana pun; sheet tugas yang sedang dibuka menjadi pilihan awal
+  const aktif = ss.getActiveSheet().getName();
   const tpl = HtmlService.createTemplateFromFile("DialogNilaiPengumpulan");
-  tpl.namaSheet = sheet.getName();
-  tpl.ya = p.ya;
-  tpl.tidak = p.tidak;
-  tpl.jumlahSheet = sheetsPengumpulan_(ss).length;
-  ui.showModalDialog(tpl.evaluate().setWidth(380).setHeight(tpl.jumlahSheet > 1 ? 310 : 270), judul);
+  tpl.data = {
+    sheets: daftar.map(s => {
+      const p = infoPengumpulan_(s);
+      return { nama: s.getName(), ya: p.ya, tidak: p.tidak };
+    }),
+    awal: daftar.some(s => s.getName() === aktif) ? aktif : daftar[0].getName(),
+  };
+  ui.showModalDialog(tpl.evaluate().setWidth(380).setHeight(daftar.length > 1 ? 320 : 260), judul);
 }
 
 function sheetsPengumpulan_(ss) {
@@ -1423,7 +1430,7 @@ function sheetsPengumpulan_(ss) {
 function simpanNilaiPengumpulan(namaSheet, teksYa, teksTidak, semua) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(String(namaSheet || ""));
-  if (!sheet || !infoPengumpulan_(sheet)) return { ok: false, pesan: `Sheet "${namaSheet}" tidak ditemukan.` };
+  if (!semua && (!sheet || !infoPengumpulan_(sheet))) return { ok: false, pesan: `Sheet "${namaSheet}" tidak ditemukan.` };
   const baca = s => {
     const n = parseNilai(String(s ?? "").trim());
     return n !== null && n >= 0 && n <= 100 ? n : null;
@@ -1433,12 +1440,13 @@ function simpanNilaiPengumpulan(namaSheet, teksYa, teksTidak, semua) {
   if (ya === null || tidak === null) return { ok: false, pesan: "Nilai harus angka antara 0 dan 100." };
 
   const target = semua ? sheetsPengumpulan_(ss) : [sheet];
+  if (!target.length) return { ok: false, pesan: "Tidak ada sheet tugas." };
   const count = jumlahMahasiswa_(ss);
   target.forEach(s => {
     setNilaiPengumpulan_(s, { ya, tidak });
     rapikanSheetPengumpulan_(s, count, count + 2);
   });
-  const lingkup = target.length > 1 ? `${target.length} sheet tugas` : `"${sheet.getName()}"`;
+  const lingkup = target.length > 1 ? `${target.length} sheet tugas` : `"${target[0].getName()}"`;
   ss.toast(`${lingkup}: dicentang = ${ya}, tidak dicentang = ${tidak}.`, "Nilai Pengumpulan Tugas");
   return { ok: true };
 }
