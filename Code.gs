@@ -2359,7 +2359,7 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
     const rg = `${bonusLetter}2:${bonusLetter}${mahasiswaCount + 1}`;
     [[minRow, "MIN"], [avgRow, "AVERAGE"], [medianRow, "MEDIAN"], [maxRow, "MAX"], [stdRow, "STDEV"]]
       .forEach(([row, fn]) => sheet.getRange(row, bonusCol).setFormula(lokal_(`=${fn}(${rg})`)));
-    sheet.getRange(2, bonusCol, mahasiswaCount, 1).setFontColor("#1E8C45");
+    sheet.getRange(2, bonusCol, mahasiswaCount, 1).setFontColor("#000000");
   }
 
   const finalLetter = columnToLetter(finalCol);
