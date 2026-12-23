@@ -2363,7 +2363,8 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
     const formulas = Array.from(
       { length: mahasiswaCount },
       (_, i) => [
-        `=MIN(100,MAX(0,${sourceCell(i + 2)}+${adjustCell}))`
+        // nilai 0 = tidak ikut ujian, tidak mendapat adjust
+        `=IF(${sourceCell(i + 2)}=0,0,MIN(100,MAX(0,${sourceCell(i + 2)}+${adjustCell})))`
       ]
     );
 
@@ -2426,8 +2427,9 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
       `${columnToLetter(lastExamCol)}${row}`;
     const bonus = bonusCol ? ` + ${columnToLetter(bonusCol)}${row}` : "";
 
+    const dasar = `SUMPRODUCT(${scoreRange},TRANSPOSE(Bobot!C2:C${examSheets.length + 1}))/100${bonus}`;
     finalFormulas.push([
-      `=MIN(100,MAX(0,SUMPRODUCT(${scoreRange},TRANSPOSE(Bobot!C2:C${examSheets.length + 1}))/100${bonus} + ${finalAdjustCell}))`
+      `=IF(${dasar}=0,0,MIN(100,MAX(0,${dasar} + ${finalAdjustCell})))`
     ]);
 
     gradeFormulas.push([
@@ -3540,7 +3542,8 @@ function sebarBonusKeKomponen_(ss, sumber, peta, nilaiRekap, baris) {
     if (sisa <= 0) return;
     const v = {};
     ids.forEach(id => { v[id] = Number(r[id]) || 0; });
-    let terbuka = ids.filter(id => v[id] < 100);
+    // nilai 0 = tidak ikut ujian, tidak menerima bonus
+    let terbuka = ids.filter(id => v[id] > 0 && v[id] < 100);
     while (sisa > 1e-9 && terbuka.length) {
       const totalBobot = terbuka.reduce((t, id) => t + komponen[id], 0);
       const d = sisa * 100 / totalBobot;
