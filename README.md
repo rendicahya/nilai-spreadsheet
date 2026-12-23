@@ -195,6 +195,7 @@ Nilai akhir = Σ(nilai komponen × bobot) / 100 + bonus keaktifan (bila ada) + *
 - **Rekap:**
   - Nilai per komponen, nilai akhir, dan nilai huruf berwarna sesuai *grade*.
   - Baris statistik: Min, Average, Average (tanpa 0) (rata-rata yang mengabaikan nilai 0, mis. mahasiswa yang tidak ikut), Median, Max, Std. Dev.
+  - Kotak centang **Color scale** di kanan tabel menyalakan/mematikan skala warna merah–kuning–hijau pada nilai komponen, Nilai Akhir, dan baris Average. Statusnya dipertahankan saat rekap dibuat ulang dan tidak ikut diekspor ke PDF.
   - Baris **Adjust** untuk menggeser nilai tiap komponen dan nilai akhir. Nilai 0 dianggap tidak ikut ujian sehingga tidak digeser (juga tidak menerima sebaran bonus keaktifan saat isi SIADO).
 - **Distribusi:**
   - Jumlah dan persentase mahasiswa per nilai huruf untuk nilai akhir.

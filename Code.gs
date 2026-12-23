@@ -1885,7 +1885,7 @@ function buatSummaryDariPilihan(pilihan) {
   }
 
   const batasLulus = bacaBatasLulus_(ss);
-  const adjustLama = bacaAdjustRekap_(ss);
+  const adjustLama = bacaAdjustRekap_(ss); const colorScaleLama = bacaColorScaleRekap_(ss);
   const bobotLama = bacaBobotLama_(ss);
   const weightsSheet = recreateSheet(ss, CONFIG.WEIGHTS_SHEET);
   const gradeSheet = recreateSheet(ss, CONFIG.GRADE_SHEET);
@@ -1896,7 +1896,7 @@ function buatSummaryDariPilihan(pilihan) {
   kembalikanBobot_(weightsSheet, examSheets, bobotLama);
   buatGradeSheet(gradeSheet);
   buatSummarySheet(summarySheet, examSheets, mahasiswaCount);
-  kembalikanAdjustRekap_(summarySheet, adjustLama);
+  kembalikanAdjustRekap_(summarySheet, adjustLama); kembalikanColorScaleRekap_(summarySheet, colorScaleLama);
   buatDistributionSheet(distributionSheet, examSheets, mahasiswaCount, batasLulus);
 
   proteksiSheetSistem(ss);
@@ -1952,12 +1952,12 @@ function perbaruiRekap() {
   }
 
   const batasLulus = bacaBatasLulus_(ss);
-  const adjustLama = bacaAdjustRekap_(ss);
+  const adjustLama = bacaAdjustRekap_(ss); const colorScaleLama = bacaColorScaleRekap_(ss);
   const summarySheet = recreateSheet(ss, CONFIG.SUMMARY_SHEET);
   const distributionSheet = recreateSheet(ss, CONFIG.DISTRIBUTION_SHEET);
 
   buatSummarySheet(summarySheet, examSheets, mahasiswaCount);
-  kembalikanAdjustRekap_(summarySheet, adjustLama);
+  kembalikanAdjustRekap_(summarySheet, adjustLama); kembalikanColorScaleRekap_(summarySheet, colorScaleLama);
   buatDistributionSheet(distributionSheet, examSheets, mahasiswaCount, batasLulus);
 
   proteksiSheetSistem(ss);
@@ -2297,6 +2297,46 @@ function rataTanpaNol_(rg) {
   return `=IFERROR(AVERAGEIF(${rg},"<>0"),"")`;
 }
 
+const JUDUL_COLOR_SCALE = "Color scale";
+
+// Skala warna merah–kuning–hijau (0–50–100) yang bisa dimatikan lewat kotak centang.
+// Aturan gradien bawaan tidak bisa bersyarat, jadi dibuat 20 pita warna dengan rumus
+// yang ikut memeriksa centangnya. Rumus tanpa koma agar berlaku di semua locale.
+function aturanSkalaWarna_(selCentang, selAcuan, ranges) {
+  const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+  const campur = (a, b, t) => "#" + hex(a).map((x, i) =>
+    Math.round(x + (hex(b)[i] - x) * t).toString(16).padStart(2, "0")).join("");
+  const warna = v => v <= 50 ? campur("#F4CCCC", "#FFF2CC", v / 50) : campur("#FFF2CC", "#D9EAD3", (v - 50) / 50);
+  const LEBAR = 5;
+  return Array.from({ length: 100 / LEBAR }, (_, i) => {
+    const lo = i * LEBAR, hi = lo + LEBAR;
+    const syarat = [`(${selCentang}=TRUE)`, `ISNUMBER(${selAcuan})`];
+    if (i > 0) syarat.push(`(${selAcuan}>=${lo})`);
+    if (hi < 100) syarat.push(`(${selAcuan}<${hi})`);
+    return SpreadsheetApp.newConditionalFormatRule()
+      .whenFormulaSatisfied(`=(${syarat.join("*")})>0`)
+      .setBackground(warna(lo + LEBAR / 2))
+      .setRanges(ranges)
+      .build();
+  });
+}
+
+// Status kotak centang Color scale di Rekap lama (null bila tidak ada)
+function bacaColorScaleRekap_(ss) {
+  const rekap = ss.getSheetByName(CONFIG.SUMMARY_SHEET);
+  if (!rekap || rekap.getLastRow() < 2) return null;
+  const header = rekap.getRange(1, 1, 1, rekap.getLastColumn()).getValues()[0];
+  const c = header.indexOf(JUDUL_COLOR_SCALE);
+  return c < 0 ? null : rekap.getRange(2, c + 1).getValue() === true;
+}
+
+function kembalikanColorScaleRekap_(sheet, lama) {
+  if (lama !== false) return;
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const c = header.indexOf(JUDUL_COLOR_SCALE);
+  if (c >= 0) sheet.getRange(2, c + 1).uncheck();
+}
+
 function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
   const keaktifan = sheetKeaktifan_(SpreadsheetApp.getActiveSpreadsheet());
   const headers = [
@@ -2486,17 +2526,24 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
     "E":  "#F4CCCC"
   };
 
-  // Rata-rata komponen dan Nilai Akhir diwarnai; rata-rata bonus (bukan skala 0–100) tidak
-  const avgColorRanges = [
+  // Kotak centang Color scale, di kanan tabel dengan satu kolom jeda
+  const csCol = gradeCol + 2;
+  sheet.getRange(1, csCol).setValue(JUDUL_COLOR_SCALE);
+  formatHeader(sheet.getRange(1, csCol));
+  sheet.getRange(1, csCol).setWrap(true).setVerticalAlignment("middle");
+  sheet.getRange(2, csCol).insertCheckboxes().check().setHorizontalAlignment("center");
+  applyTableBorder(sheet, 1, csCol, 2, 1);
+  sheet.setColumnWidth(gradeCol + 1, 20);
+  sheet.setColumnWidth(csCol, LEBAR_REKAP.NILAI);
+
+  // Nilai komponen, Nilai Akhir, dan baris Average diwarnai bila dicentang;
+  // bonus (bukan skala 0–100) tidak. Kolom pertama rentang harus D2 (acuan rumus relatif).
+  const avgColorRules = aturanSkalaWarna_(`$${columnToLetter(csCol)}$2`, columnToLetter(firstExamCol) + "2", [
+    sheet.getRange(2, firstExamCol, mahasiswaCount, examSheets.length),
+    sheet.getRange(2, finalCol, mahasiswaCount, 1),
     sheet.getRange(avgRow, firstExamCol, 2, examSheets.length),
     sheet.getRange(avgRow, finalCol, 2, 1),
-  ];
-  const avgColorRule = SpreadsheetApp.newConditionalFormatRule()
-    .setGradientMinpointWithValue("#F4CCCC", SpreadsheetApp.InterpolationType.NUMBER, "0")
-    .setGradientMidpointWithValue("#FFF2CC", SpreadsheetApp.InterpolationType.NUMBER, "50")
-    .setGradientMaxpointWithValue("#D9EAD3", SpreadsheetApp.InterpolationType.NUMBER, "100")
-    .setRanges(avgColorRanges)
-    .build();
+  ]);
 
   const gradeRange = sheet.getRange(2, gradeCol, mahasiswaCount, 1);
   const gradeCfRules = Object.entries(gradeColors).map(([grade, color]) =>
@@ -2506,7 +2553,7 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
       .setRanges([gradeRange])
       .build()
   );
-  sheet.setConditionalFormatRules([avgColorRule, ...gradeCfRules]);
+  sheet.setConditionalFormatRules([...avgColorRules, ...gradeCfRules]);
 
   applyDynamicNumberFormat(
     sheet.getRange(2, firstExamCol, adjustRow - 1, finalCol - firstExamCol + 1)
@@ -2845,7 +2892,11 @@ function exportPDF() {
   const links = [];
 
   sheetsToExport.forEach(({ sheet, suffix }) => {
-    const numCols = sheet.getLastColumn();
+    // Kotak centang Color scale (dan kolom jeda di kirinya) tidak ikut dicetak
+    const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    const csCol = header.indexOf(JUDUL_COLOR_SCALE) + 1;
+    if (csCol > 1) sheet.hideColumns(csCol - 1, 2);
+    const numCols = csCol > 1 ? csCol - 2 : sheet.getLastColumn();
 
     sheet.insertRowBefore(1);
     const judul = sheet.getRange(1, 1, 1, numCols);
@@ -2877,6 +2928,7 @@ function exportPDF() {
     });
 
     sheet.deleteRow(1);
+    if (csCol > 1) sheet.showColumns(csCol - 1, 2);
 
     const namaFile = `${fileName}${suffix} - ${timestamp}.pdf`;
     const file = parentFolder.createFile(response.getBlob().setName(namaFile));
@@ -3328,7 +3380,7 @@ function sumberRekap_(ss) {
   const rekap = ss.getSheetByName(CONFIG.SUMMARY_SHEET);
   if (!rekap) throw new Error(`Sheet "${CONFIG.SUMMARY_SHEET}" tidak ditemukan. Jalankan Buat rekap terlebih dahulu.`);
   const header = rekap.getRange(1, 1, 1, rekap.getLastColumn()).getValues()[0].map(h => String(h));
-  const semua = header.map((label, id) => ({ id, label })).slice(3).filter(s => s.label !== "");
+  const semua = header.map((label, id) => ({ id, label })).slice(3).filter(s => s.label !== "" && s.label !== JUDUL_COLOR_SCALE);
   const utama = semua.filter(s => s.label === LABEL_NILAI_AKHIR || s.label === LABEL_NILAI_HURUF);
   return [...utama, ...semua.filter(s => !utama.includes(s))];
 }
