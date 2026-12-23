@@ -2292,6 +2292,11 @@ function kembalikanAdjustRekap_(sheet, adjustLama) {
   });
 }
 
+// Rata-rata yang mengabaikan nilai 0 (mis. tidak ikut ujian); kosong bila semuanya 0.
+function rataTanpaNol_(rg) {
+  return `=IFERROR(AVERAGEIF(${rg},"<>0"),"")`;
+}
+
 function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
   const keaktifan = sheetKeaktifan_(SpreadsheetApp.getActiveSpreadsheet());
   const headers = [
@@ -2311,10 +2316,11 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
   const gradeCol = finalCol + 1;
   const minRow = mahasiswaCount + 2;
   const avgRow = mahasiswaCount + 3;
-  const medianRow = mahasiswaCount + 4;
-  const maxRow = mahasiswaCount + 5;
-  const stdRow = mahasiswaCount + 6;
-  const adjustRow = mahasiswaCount + 7;
+  const avgNolRow = mahasiswaCount + 4;
+  const medianRow = mahasiswaCount + 5;
+  const maxRow = mahasiswaCount + 6;
+  const stdRow = mahasiswaCount + 7;
+  const adjustRow = mahasiswaCount + 8;
   const jumlahStat = adjustRow - minRow;
 
   sheet
@@ -2335,6 +2341,7 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
 
   sheet.getRange(minRow, 3).setValue("Min");
   sheet.getRange(avgRow, 3).setValue("Average");
+  sheet.getRange(avgNolRow, 3).setValue("Average (tanpa 0)");
   sheet.getRange(medianRow, 3).setValue("Median");
   sheet.getRange(maxRow, 3).setValue("Max");
   sheet.getRange(stdRow, 3).setValue("Std. Dev");
@@ -2377,6 +2384,10 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
       .setFormula(lokal_(`=AVERAGE(${colLetter}2:${colLetter}${mahasiswaCount + 1})`));
 
     sheet
+      .getRange(avgNolRow, col)
+      .setFormula(lokal_(rataTanpaNol_(`${colLetter}2:${colLetter}${mahasiswaCount + 1}`)));
+
+    sheet
       .getRange(medianRow, col)
       .setFormula(lokal_(`=MEDIAN(${colLetter}2:${colLetter}${mahasiswaCount + 1})`));
 
@@ -2400,6 +2411,7 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
     const rg = `${bonusLetter}2:${bonusLetter}${mahasiswaCount + 1}`;
     [[minRow, "MIN"], [avgRow, "AVERAGE"], [medianRow, "MEDIAN"], [maxRow, "MAX"], [stdRow, "STDEV"]]
       .forEach(([row, fn]) => sheet.getRange(row, bonusCol).setFormula(lokal_(`=${fn}(${rg})`)));
+    sheet.getRange(avgNolRow, bonusCol).setFormula(lokal_(rataTanpaNol_(rg)));
     sheet.getRange(2, bonusCol, mahasiswaCount, 1).setFontColor("#000000");
   }
 
@@ -2446,6 +2458,10 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
     .setFormula(lokal_(`=AVERAGE(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`));
 
   sheet
+    .getRange(avgNolRow, finalCol)
+    .setFormula(lokal_(rataTanpaNol_(`${finalLetter}2:${finalLetter}${mahasiswaCount + 1}`)));
+
+  sheet
     .getRange(medianRow, finalCol)
     .setFormula(lokal_(`=MEDIAN(${finalLetter}2:${finalLetter}${mahasiswaCount + 1})`));
 
@@ -2470,8 +2486,8 @@ function buatSummarySheet(sheet, examSheets, mahasiswaCount) {
 
   // Rata-rata komponen dan Nilai Akhir diwarnai; rata-rata bonus (bukan skala 0–100) tidak
   const avgColorRanges = [
-    sheet.getRange(avgRow, firstExamCol, 1, examSheets.length),
-    sheet.getRange(avgRow, finalCol),
+    sheet.getRange(avgRow, firstExamCol, 2, examSheets.length),
+    sheet.getRange(avgRow, finalCol, 2, 1),
   ];
   const avgColorRule = SpreadsheetApp.newConditionalFormatRule()
     .setGradientMinpointWithValue("#F4CCCC", SpreadsheetApp.InterpolationType.NUMBER, "0")
@@ -3948,7 +3964,7 @@ function bukaKunciNilai() {
 // ===================== Versi & tabel dispatch =====================
 
 // Tanggal perubahan terakhir, format v<yy>.<mm>.<dd>.
-const VERSION = "v26.12.22";
+const VERSION = "v26.12.23";
 
 function infoVersi() {
   const ui = SpreadsheetApp.getUi();

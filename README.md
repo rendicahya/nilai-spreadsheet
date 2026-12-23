@@ -194,7 +194,7 @@ Nilai akhir = Σ(nilai komponen × bobot) / 100 + bonus keaktifan (bila ada) + *
 - **Nilai:** batas nilai huruf.
 - **Rekap:**
   - Nilai per komponen, nilai akhir, dan nilai huruf berwarna sesuai *grade*.
-  - Baris statistik: Min, Average, Median, Max, Std. Dev.
+  - Baris statistik: Min, Average, Average (tanpa 0) (rata-rata yang mengabaikan nilai 0, mis. mahasiswa yang tidak ikut), Median, Max, Std. Dev.
   - Baris **Adjust** untuk menggeser nilai tiap komponen dan nilai akhir.
 - **Distribusi:**
   - Jumlah dan persentase mahasiswa per nilai huruf untuk nilai akhir.
